@@ -9,7 +9,8 @@
     "noEmit": true,
     "paths": {
       "@antelopejs/interface-core": ["../src/index.ts"],
-      "@antelopejs/interface-core/*": ["../src/*"]
+      "@antelopejs/interface-core/*": ["../src/*"],
+      "pure-rand/types/*": ["../node_modules/pure-rand/lib/types/*"]
     }
   },
   "include": ["../src", "./**/*.ts"]
