@@ -54,6 +54,9 @@ importers:
       oxlint-tsgolint:
         specifier: ^7.0.2001
         version: 7.0.2009
+      pure-rand:
+        specifier: ^8.0.0
+        version: 8.4.2
       release-it:
         specifier: ^19.2.4
         version: 19.2.4(@types/node@22.19.15)

@@ -6,7 +6,14 @@ import { antelopeKnipConfig } from "@antelopejs/tooling-configs/knip";
  */
 const loggingDuplicateIssues = { "src/logging/index.ts": ["duplicates"] };
 
-const config = antelopeKnipConfig();
-config.ignoreIssues = loggingDuplicateIssues;
+/**
+ * `tsconfig.json` maps fast-check's `pure-rand/types/*` type imports onto
+ * `pure-rand`, because `moduleResolution: node` ignores its exports map.
+ */
+const tsconfigMappedDependencies = ["pure-rand"];
 
+const config = antelopeKnipConfig({
+  ignoreDependencies: tsconfigMappedDependencies,
+});
+config.ignoreIssues = loggingDuplicateIssues;
 export default config;
