@@ -105,7 +105,7 @@
     "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {
-    "@antelopejs/core": "~1.24.0",
+    "@antelopejs/core": "~1.25.0",
     "@antelopejs/tooling-configs": "^0.10.15",
     "@types/chai": "^5.0.0",
     "@types/mocha": "^10.0.10",
