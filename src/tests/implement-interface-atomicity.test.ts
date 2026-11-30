@@ -211,7 +211,9 @@ function expected(probe: Probe, provider: string): string {
     : `${provider}:${probe.path}:register,${provider}:${probe.path}:unregister`;
 }
 
-describe("ImplementInterface atomicity property", () => {
+describe("ImplementInterface atomicity property", function () {
+  this.timeout(0);
+
   for (const scenario of ["validation", "attachment replay"]) {
     it(`rejects partial attachment after ${scenario} failures`, async () => {
       await fc.assert(

@@ -37,6 +37,9 @@ function run(command, args, cwd, env = process.env) {
   execFileSync(command, args, { cwd, env, stdio: "inherit" });
 }
 
+/**
+ * @param {string} tarball
+ */
 function createConsumer(tarball) {
   writeFileSync(
     join(temporary, "package.json"),
@@ -94,6 +97,9 @@ const runtime = require("@antelopejs/interface-core/runtime");
 const core = require("@antelopejs/interface-core");
 `;
 
+/**
+ * @param {string} imports
+ */
 function createConsumerSource(imports) {
   return `
 const assert = require("node:assert/strict");
