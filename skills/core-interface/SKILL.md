@@ -122,6 +122,25 @@ const implementation: InterfaceToImpl<ClockInterface> = {
 ImplementInterface(clock, implementation);
 ```
 
+## Lifecycle events
+
+`Events` from `@antelopejs/interface-core/modules` holds `EventProxy` instances the core emits. Register a handler with `.register(...)`.
+
+- `Events.ModuleStarted`: after one module's `start` completed; the handler receives the module ID.
+- `Events.ModuleDestroyed`: after one module instance was destroyed; the handler receives the module ID.
+- `Events.ModulesStarted`: once every requested module has started (not when one fails to start); no argument.
+- `Events.ModulesStopping`: once per start, before the project's modules stop; no argument. Single-module stops do not fire it.
+
+```ts
+import { Events } from "@antelopejs/interface-core/modules";
+import { Logging } from "@antelopejs/interface-core/logging";
+
+Events.ModuleStarted.register((moduleId: string) => {
+  Logging.Info(`started ${moduleId}`);
+});
+Events.ModulesStarted.register(() => Logging.Info("project ready"));
+```
+
 ## Logging
 
 ```ts
