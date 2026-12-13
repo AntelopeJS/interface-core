@@ -1,5 +1,52 @@
 # Changelog
 
+## v0.5.5
+
+[compare changes](https://github.com/AntelopeJS/interface-core/compare/v0.5.4...v0.5.5)
+
+### 📖 Documentation
+
+- **skills:** Teach the module lifecycle events in core-interface ([#135](https://github.com/AntelopeJS/interface-core/pull/135))
+
+### 📦 Build
+
+- Bump tooling-configs to 0.10.7 and pnpm to 10.34.9 ([#115](https://github.com/AntelopeJS/interface-core/pull/115))
+- **ci:** Sync tooling-configs 0.10.12 ([#122](https://github.com/AntelopeJS/interface-core/pull/122))
+- **deps:** Update tooling-configs to 0.10.14 ([#125](https://github.com/AntelopeJS/interface-core/pull/125))
+- **deps:** Update tooling-configs to 0.10.15 ([#126](https://github.com/AntelopeJS/interface-core/pull/126))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs tooling configs ([#113](https://github.com/AntelopeJS/interface-core/pull/113))
+- **deps:** Update antelopejs tooling configs ([#116](https://github.com/AntelopeJS/interface-core/pull/116))
+- **deps:** Update dependency oxlint-tsgolint to v7.0.2008 ([#117](https://github.com/AntelopeJS/interface-core/pull/117))
+- **deps:** Update dependency rimraf to v6.1.4 ([#118](https://github.com/AntelopeJS/interface-core/pull/118))
+- **deps:** Update dependency @antelopejs/core to ~1.24.0 ([#119](https://github.com/AntelopeJS/interface-core/pull/119))
+- **deps:** Update dependency @antelopejs/core to v1.24.9 ([#120](https://github.com/AntelopeJS/interface-core/pull/120))
+- **deps:** Update dependency @types/chai to v5 ([#124](https://github.com/AntelopeJS/interface-core/pull/124))
+- **deps:** Update dependency @antelopejs/core to v1.24.12 ([#127](https://github.com/AntelopeJS/interface-core/pull/127))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.16 ([#128](https://github.com/AntelopeJS/interface-core/pull/128))
+- **deps:** Update non-major dependencies ([#123](https://github.com/AntelopeJS/interface-core/pull/123))
+- **deps:** Update dependency @antelopejs/core to ~1.25.0 ([#130](https://github.com/AntelopeJS/interface-core/pull/130))
+- **deps:** Update tooling-configs to 0.10.18 ([#131](https://github.com/AntelopeJS/interface-core/pull/131))
+- **deps:** Update dependency chai to v6 ([#132](https://github.com/AntelopeJS/interface-core/pull/132))
+- **deps:** Update dependency mocha to v12 ([#133](https://github.com/AntelopeJS/interface-core/pull/133))
+- **deps:** Update dependency release-it to v21 ([#134](https://github.com/AntelopeJS/interface-core/pull/134))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.19 ([#129](https://github.com/AntelopeJS/interface-core/pull/129))
+- **deps:** Update dependency @antelopejs/core to v1.25.2 ([#136](https://github.com/AntelopeJS/interface-core/pull/136))
+- **deps:** Update dependency @antelopejs/core to v1.25.3 ([#137](https://github.com/AntelopeJS/interface-core/pull/137))
+- **deps:** Update antelopejs tooling configs ([#138](https://github.com/AntelopeJS/interface-core/pull/138))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.22 ([#139](https://github.com/AntelopeJS/interface-core/pull/139))
+- **deps:** Update dependency @antelopejs/core to v1.25.4 ([#140](https://github.com/AntelopeJS/interface-core/pull/140))
+- **deps:** Update dependency @antelopejs/core to v1.25.5 ([#142](https://github.com/AntelopeJS/interface-core/pull/142))
+- **deps:** Update dependency @antelopejs/tooling-configs to ~0.11.0 ([#141](https://github.com/AntelopeJS/interface-core/pull/141))
+- **deps:** Update antelopejs tooling configs to ~0.11.8 ([#144](https://github.com/AntelopeJS/interface-core/pull/144))
+- **deps:** Update dependency @antelopejs/core to ~1.26.0 ([#145](https://github.com/AntelopeJS/interface-core/pull/145))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.5.4
 
 [compare changes](https://github.com/AntelopeJS/interface-core/compare/v0.5.3...v0.5.4)
