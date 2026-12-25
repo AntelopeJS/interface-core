@@ -243,10 +243,14 @@ export interface ModuleDefinition {
    * ignored.
    *
    * `GetModuleInfo` returns it, so pass it back to {@link LoadModule} to load a
-   * module again the same way.
+   * module again the same way. To change the providers of a module read that
+   * way, change `connections`: a changed `importOverrides` beside it is ignored.
    *
    * `@antelopejs/core` 1.26.3 and older neither read nor return it: they read
-   * `importOverrides`, so a caller that supports them passes both.
+   * `importOverrides`, so a caller that supports them passes both. Such a core
+   * refuses an `importOverrides` entry with an empty list, which `GetModuleInfo`
+   * returns for an interface whose only override has no `source`: a caller that
+   * passes both leaves that entry out of the map.
    */
   connections?: ImportOverride[];
 
