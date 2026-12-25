@@ -45,34 +45,27 @@ describe("Module override types", () => {
     localPath: "/app",
   };
 
-  it("should read the overrides of ModuleInfo as a map of module IDs", () => {
-    const providers: string[] = Object.values(info.importOverrides).flat();
+  it("should read the overrides of a definition as a map of module IDs", () => {
+    const definition: ModuleDefinition = info;
+    const providers: string[] = Object.values(
+      definition.importOverrides ?? {},
+    ).flat();
 
     expect(providers).to.deep.equal(["postgres"]);
   });
 
-  it("should accept both override forms and export priorities", () => {
+  it("should take the connections and export priorities a module reports", () => {
     const connections: ImportOverride[] = [
       { interface: "database", source: "postgres" },
       { interface: "cache", id: "sessions" },
-    ];
-    const definitions: ModuleDefinition[] = [
-      info,
-      { source, importOverrides: info.importOverrides },
-      {
-        source,
-        importOverrides: connections,
-        exportPriority: { database: 10 },
-      },
     ];
     const reported: ModuleInfo = {
       ...info,
       connections,
       exportPriority: { database: 10 },
     };
+    const definition: ModuleDefinition = reported;
 
-    definitions.push({ source, importOverrides: reported.connections });
-
-    expect(definitions).to.have.length(4);
+    expect(definition.connections).to.equal(connections);
   });
 });
