@@ -1,5 +1,6 @@
 import type {
   AntelopeModuleConfig,
+  ImportOverride,
   ModuleSource,
   ModuleSourceGit,
   ModuleSourceLocal,
@@ -229,11 +230,30 @@ export interface ModuleDefinition {
   config?: unknown;
 
   /**
-   * Runtime import override map with array values.
-   * This differs intentionally from AntelopeModuleConfig.importOverrides,
-   * the project-file contract used by defineConfig and SaveModuleDeclaration.
+   * Providers pinned for the interfaces the module uses, and named connections,
+   * in one of two forms:
+   *
+   * - a map from interface name to the IDs of its provider modules;
+   * - a list of {@link ImportOverride}, the form `antelope.config.ts` holds,
+   *   which also names connections and may omit `source`.
+   *
+   * The map differs from the one of `AntelopeModuleConfig.importOverrides`,
+   * whose values are single module IDs.
+   *
+   * `@antelopejs/core` 1.26.3 and older do not understand the list and fail on
+   * it: pass them the map.
    */
-  importOverrides?: Record<string, string[]>;
+  importOverrides?: Record<string, string[]> | ImportOverride[];
+
+  /**
+   * Priority of this module as the default provider of the interfaces it
+   * implements, keyed by interface name. The provider with the highest priority
+   * is chosen where nothing pins the interface; unlisted interfaces have
+   * priority 0.
+   *
+   * `@antelopejs/core` 1.26.3 and older ignore it.
+   */
+  exportPriority?: Record<string, number>;
 
   /**
    * Optional list of exports that should not be exposed by this module.
@@ -247,7 +267,33 @@ export interface ModuleDefinition {
  *
  * Extends ModuleDefinition with runtime information about the module's state and location.
  */
-export type ModuleInfo = Required<ModuleDefinition> & {
+export type ModuleInfo = Required<
+  Omit<ModuleDefinition, "importOverrides" | "exportPriority">
+> & {
+  /**
+   * The provider module IDs the module's overrides name, by interface. It
+   * holds neither connection IDs nor overrides without a source:
+   * {@link ModuleInfo.connections} does.
+   */
+  importOverrides: Record<string, string[]>;
+
+  /**
+   * Every import override of the module as a list, connection IDs and overrides
+   * without a source included. Pass it to {@link LoadModule} as
+   * `importOverrides` to keep them all.
+   *
+   * `@antelopejs/core` 1.26.3 and older do not return it.
+   */
+  connections?: ImportOverride[];
+
+  /**
+   * The module's export priorities, with the meaning of
+   * `AntelopeModuleConfig.exportPriority`.
+   *
+   * `@antelopejs/core` 1.26.3 and older do not return it.
+   */
+  exportPriority?: Record<string, number>;
+
   /**
    * Current lifecycle status of the module.
    * - 'loaded': Module code has been loaded but not constructed
@@ -352,8 +398,8 @@ export const DestroyModule = InterfaceFunction<(module: string) => void>(
  * and reloads it from the source. Useful for updating modules without restarting
  * the entire application.
  *
- * The reloaded module keeps the source, config, import overrides and disabled
- * exports it was loaded with. A declaration written by
+ * The reloaded module keeps the source, config, import overrides, disabled
+ * exports and export priorities it was loaded with. A declaration written by
  * {@link SaveModuleDeclaration} is not read: to run a new definition, pass it
  * to {@link LoadModule}.
  *
