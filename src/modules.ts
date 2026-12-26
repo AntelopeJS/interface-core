@@ -1,5 +1,6 @@
 import type {
   AntelopeModuleConfig,
+  ImportOverride,
   ModuleSource,
   ModuleSourceGit,
   ModuleSourceLocal,
@@ -236,6 +237,35 @@ export interface ModuleDefinition {
   importOverrides?: Record<string, string[]>;
 
   /**
+   * Every import override as a list, the form `antelope.config.ts` holds: each
+   * entry keeps its connection `id`, and has no `source` where the override
+   * names none. When given, it is the complete list and `importOverrides` is
+   * ignored.
+   *
+   * `GetModuleInfo` returns it, so pass it back to {@link LoadModule} to load a
+   * module again the same way. To change the providers of a module read that
+   * way, change `connections`: a changed `importOverrides` beside it is ignored.
+   *
+   * `@antelopejs/core` 1.26.3 and older neither read nor return it: they read
+   * `importOverrides`, so a caller that supports them passes both. Such a core
+   * refuses an `importOverrides` entry with an empty list, which `GetModuleInfo`
+   * returns for an interface whose only override has no `source`: a caller that
+   * passes both leaves that entry out of the map.
+   */
+  connections?: ImportOverride[];
+
+  /**
+   * Priority of this module as the default provider of the interfaces it
+   * implements, keyed by interface name, with the meaning of
+   * `AntelopeModuleConfig.exportPriority`. The provider with the highest
+   * priority is chosen where nothing pins the interface; unlisted interfaces
+   * have priority 0.
+   *
+   * `@antelopejs/core` 1.26.3 and older neither read nor return it.
+   */
+  exportPriority?: Record<string, number>;
+
+  /**
    * Optional list of exports that should not be exposed by this module.
    * Can be used to restrict what functionality a module provides.
    */
@@ -247,21 +277,24 @@ export interface ModuleDefinition {
  *
  * Extends ModuleDefinition with runtime information about the module's state and location.
  */
-export type ModuleInfo = Required<ModuleDefinition> & {
-  /**
-   * Current lifecycle status of the module.
-   * - 'loaded': Module code has been loaded but not constructed
-   * - 'constructed': Module instance exists but is not started
-   * - 'active': Module is fully started and running
-   * - 'unknown': Module status cannot be determined
-   */
-  status: "loaded" | "constructed" | "active" | "unknown";
+export type ModuleInfo = Required<
+  Omit<ModuleDefinition, "connections" | "exportPriority">
+> &
+  Pick<ModuleDefinition, "connections" | "exportPriority"> & {
+    /**
+     * Current lifecycle status of the module.
+     * - 'loaded': Module code has been loaded but not constructed
+     * - 'constructed': Module instance exists but is not started
+     * - 'active': Module is fully started and running
+     * - 'unknown': Module status cannot be determined
+     */
+    status: "loaded" | "constructed" | "active" | "unknown";
 
-  /**
-   * File system path where the module is located.
-   */
-  localPath: string;
-};
+    /**
+     * File system path where the module is located.
+     */
+    localPath: string;
+  };
 
 /**
  * List all loaded modules.
@@ -352,8 +385,8 @@ export const DestroyModule = InterfaceFunction<(module: string) => void>(
  * and reloads it from the source. Useful for updating modules without restarting
  * the entire application.
  *
- * The reloaded module keeps the source, config, import overrides and disabled
- * exports it was loaded with. A declaration written by
+ * The reloaded module keeps the source, config, import overrides, connections,
+ * disabled exports and export priorities it was loaded with. A declaration written by
  * {@link SaveModuleDeclaration} is not read: to run a new definition, pass it
  * to {@link LoadModule}.
  *

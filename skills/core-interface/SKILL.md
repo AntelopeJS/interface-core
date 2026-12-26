@@ -182,7 +182,15 @@ ch.Debug("query", { ms: 12 });
 - `ModuleDefinition.source` is a `ModuleDefinitionSource`: a `type` string (`local`, `git`,
   `package`, `local-folder` are built in) plus the optional fields of those kinds; unknown fields
   are type errors. `ConfigVarProvider<Config = unknown>` takes the module's configuration type.
-- `ReloadModule` reloads a module's code with the source and config it was loaded with; it does not
+- `ModuleDefinition.importOverrides` is a `Record<string, string[]>`, unlike the project file's
+  `importOverrides`: do not copy one into the other. `ModuleDefinition.connections` takes the
+  project file's list form (`ImportOverride[]`, with connection `id`s and optional `source`); when
+  given, it is complete and `importOverrides` is ignored. To load a module again the same way, pass
+  `connections` from `GetModuleInfo` to `LoadModule`.
+- `ModuleDefinition.exportPriority` means what `AntelopeModuleConfig.exportPriority` does.
+  `@antelopejs/core` 1.26.3 and older neither read nor return `connections` and `exportPriority`:
+  pass `importOverrides` too.
+- `ReloadModule` reloads a module's code with the definition it was loaded with; it does not
   read `SaveModuleDeclaration`'s write. Pass a new definition to `LoadModule` to run it.
 - `HoldReloads` queues the watcher's reloads until `ReleaseReloads(holdId)`; the last release resolves
   once the queued reloads finished. Outside watch mode a hold holds nothing.
