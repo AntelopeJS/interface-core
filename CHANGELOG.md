@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.5.6
+
+[compare changes](https://github.com/AntelopeJS/interface-core/compare/v0.5.5...v0.5.6)
+
+### 🚀 Enhancements
+
+- **modules:** Accept an override list and export priorities ([#152](https://github.com/AntelopeJS/interface-core/pull/152))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.9 ([#143](https://github.com/AntelopeJS/interface-core/pull/143))
+- **deps:** Update dependency @antelopejs/core to v1.26.1 ([#146](https://github.com/AntelopeJS/interface-core/pull/146))
+- **deps:** Update pnpm to v10.34.10 ([#147](https://github.com/AntelopeJS/interface-core/pull/147))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.10 ([#148](https://github.com/AntelopeJS/interface-core/pull/148))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.13 ([#149](https://github.com/AntelopeJS/interface-core/pull/149))
+- **deps:** Update antelopejs packages ([#150](https://github.com/AntelopeJS/interface-core/pull/150))
+- **deps:** Update antelopejs packages ([#151](https://github.com/AntelopeJS/interface-core/pull/151))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.5.5
 
 [compare changes](https://github.com/AntelopeJS/interface-core/compare/v0.5.4...v0.5.5)
