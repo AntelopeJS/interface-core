@@ -47,11 +47,12 @@ export type MethodDecorator = (
 ) => void;
 
 /**
- * Represents a parameter decorator that can be applied to method parameters.
+ * Represents a parameter decorator that can be applied to method and
+ * constructor parameters. The key is `undefined` for a constructor parameter.
  */
 export type ParameterDecorator = (
   t: DecoratorTarget,
-  key: PropertyKey,
+  key: PropertyKey | undefined,
   index: number,
 ) => void;
 
