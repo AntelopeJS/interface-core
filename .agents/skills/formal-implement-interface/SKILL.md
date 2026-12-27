@@ -18,7 +18,7 @@ From the repository root, run:
 pnpm run build && pnpm exec mocha dist/tests/implement-interface-atomicity.test.js
 ```
 
-The test uses fast-check 4.3.0 from the pinned devDependency and lockfile. Each of the two scenarios requests 500 runs. The default seed is `20261028`. Set `FC_SEED` to the integer printed by a failure to reproduce another run. Keep the generator and fast-check version unchanged when replaying a seed. Fast-check prints the shrink path and final counterexample.
+The test uses fast-check 4.11.0 from the pinned devDependency and lockfile. Each of the two scenarios requests 500 runs. The default seed is `20261028`. Set `FC_SEED` to the integer printed by a failure to reproduce another run. Keep the generator and fast-check version unchanged when replaying a seed. Fast-check prints the shrink path and final counterexample.
 
 The validation scenario excludes replay faults so that a new validation regression remains visible even when attachment replay already fails. The attachment replay scenario includes all faults. Both use the same consumer oracle and retry check.
 
@@ -46,7 +46,7 @@ Last code synchronization is the commit that makes rollback lease-specific, the 
 
 | File | Covered functions and role |
 | --- | --- |
-| `src/index.ts` | `ImplementInterface`, `attachImplementation` and its rollback, `leasedPlan`, `assertAcyclic`, `createAttachmentPlan`, `planProxyAttachment`, `requireFunction`, and object recognition during tree validation and attachment. |
+| `src/index.ts` | `ImplementInterface`, `attachImplementation` and its rollback, `leasedPlan`, `assertAcyclic`, `createAttachmentPlan`, `planProxyAttachment`, `assertFunction`, and object recognition during tree validation and attachment. |
 | `src/proxies.ts` | `InterfaceFunction`, `AsyncProxy.onCall`, `AsyncProxy.call`, `AsyncProxy.invoke`, `RegisteringProxy.onHandlers`, `RegisteringProxy.replayOrDetach`, `RegisteringProxy.register`, `RegisteringProxy.unregister`, `RegisteringProxy.replayRegistrations`, `reportRuntimeError`, and attachment ownership capture. |
 | `src/internal.ts` | `runWithModuleContext`, `captureModuleContext`, and runtime flags and reporter hooks used during attachment. |
 | `src/modules.ts` | `RunWithModuleContext` supplies provider ownership. `ReleaseOwner` cleans up the fixture, but lifecycle correctness is not verified. |
