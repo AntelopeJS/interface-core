@@ -155,7 +155,11 @@ function assertAcyclic(value: Unparsed, label: string) {
   const active = new WeakSet<object>();
 
   const visit = (current: Unparsed, path: string) => {
-    if (!isRecord(current) || visited.has(current)) {
+    if (
+      !isRecord(current) ||
+      visited.has(current) ||
+      IsInterfaceProxy(current)
+    ) {
       return;
     }
     if (active.has(current)) {
