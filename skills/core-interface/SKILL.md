@@ -164,7 +164,8 @@ ch.Debug("query", { ms: 12 });
 - Prefer the synchronous `ImplementInterface(decl, impl)`; the Promise-accepting overload is
   deprecated. `InterfaceToImpl` marks every key optional, but handlers are still validated at run
   time: every declared async proxy needs a function and every registering proxy needs both
-  `register` and `unregister`, or the call throws `TypeError` before attaching anything.
+  `register` and `unregister`, or the call throws `TypeError` before attaching anything. The
+  implementation can be a class instance: each handler runs with the object that holds it as `this`.
 - Module attribution (`GetResponsibleModule`) reads the async module context the core enters for
   each module. Provider callbacks run in the provider's context and event handlers in their
   registrant's; a function passed as an argument runs in whichever context invokes it.
