@@ -513,7 +513,10 @@ export class RegisteringProxy<
   }
 
   private replayRegistrations(attachment: RegisterAttachment<T>) {
-    for (const [id, entry] of this.registered) {
+    for (const [id, entry] of new Map(this.registered)) {
+      if (this.registered.get(id) !== entry) {
+        continue;
+      }
       try {
         runAttachment(attachment, (callback) => callback(id, ...entry.args));
       } catch (error) {

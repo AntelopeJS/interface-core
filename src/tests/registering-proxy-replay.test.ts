@@ -43,6 +43,23 @@ describe("RegisteringProxy onRegister replay", () => {
     expect(errors[0].err).to.be.instanceOf(Error);
   });
 
+  it("replays only the stored entries a callback left in place, and a new one once", () => {
+    const proxy = new RegisteringProxy<(id: string) => void>();
+    proxy.register("parent");
+    proxy.register("dropped");
+    const seen: string[] = [];
+
+    proxy.onRegister((id) => {
+      seen.push(id);
+      if (id === "parent") {
+        proxy.register("child");
+        proxy.unregister("dropped");
+      }
+    }, true);
+
+    expect(seen).to.deep.equal(["parent", "child"]);
+  });
+
   it("does not require a reporter to remain resilient", () => {
     internal.runtimeErrorReporter = undefined;
     const proxy = new RegisteringProxy<(id: string) => void>();
