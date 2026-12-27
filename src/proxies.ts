@@ -575,11 +575,14 @@ export class EventProxy<T extends EventFunction = EventFunction> {
     if (this.registered.some((existing) => existing.func === func)) {
       return;
     }
-    this.registered.push({
-      ...getExecutionOwnership(),
-      func,
-      context: captureModuleContext(),
-    });
+    this.registered = [
+      ...this.registered,
+      {
+        ...getExecutionOwnership(),
+        func,
+        context: captureModuleContext(),
+      },
+    ];
   }
 
   /** Unregisters a handler. */
