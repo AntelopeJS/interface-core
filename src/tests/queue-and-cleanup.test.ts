@@ -98,6 +98,23 @@ describe("bounded queues and resilient cleanup", () => {
     ).to.equal(true);
   });
 
+  it("keeps a handler registered during an emission for the next one", () => {
+    const event = new EventProxy<(value: number) => void>(
+      "test.register-during-emission",
+    );
+    const received: number[] = [];
+    event.register((value) => {
+      if (value === 1) {
+        event.register((later) => received.push(later));
+      }
+    });
+
+    event.emit(1);
+    event.emit(2);
+
+    expect(received).to.deep.equal([2]);
+  });
+
   it("continues event delivery and reports handler errors", () => {
     const event = new EventProxy<() => void>("test.event-errors");
     const calls: string[] = [];

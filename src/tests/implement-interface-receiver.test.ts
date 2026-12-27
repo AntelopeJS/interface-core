@@ -1,8 +1,51 @@
 import { expect } from "chai";
 
-import { AsyncProxy, ImplementInterface } from "..";
+import { AsyncProxy, ImplementInterface, RegisteringProxy } from "..";
 
 describe("ImplementInterface receivers", () => {
+  it("calls the methods of class instances on the instance that holds them", async () => {
+    class Registry {
+      readonly ids = new Set<string>();
+      register(id: string) {
+        this.ids.add(id);
+      }
+      unregister(id: string) {
+        this.ids.delete(id);
+      }
+    }
+    class Provider {
+      readonly source = "the instance";
+      readonly registry = new Registry();
+      greet() {
+        return `from ${this.source}`;
+      }
+    }
+    const greet = new AsyncProxy<() => string>("test.method-this.greet");
+    const registry = new RegisteringProxy<(id: string) => void>(
+      "test.method-this.registry",
+    );
+    const provider = new Provider();
+
+    ImplementInterface({ greet, registry }, provider);
+    registry.register("kept");
+    registry.register("removed");
+    registry.unregister("removed");
+
+    expect(await greet.call()).to.equal("from the instance");
+    expect([...provider.registry.ids]).to.deep.equal(["kept"]);
+  });
+
+  it("calls a handler that is a Proxy answering no key", async () => {
+    const greet = new AsyncProxy<() => string>("test.proxied-handler.greet");
+    const handler = new Proxy(() => "from the handler", {
+      get: () => undefined,
+    });
+
+    ImplementInterface({ greet }, { greet: handler });
+
+    expect(await greet.call()).to.equal("from the handler");
+  });
+
   it("reads a class getter with the instance as its receiver", async () => {
     class Provider {
       readonly handler = () => "from the instance";

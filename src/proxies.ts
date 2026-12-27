@@ -53,6 +53,17 @@ interface PendingCall<T extends Func, R> {
   reject: (reason?: any) => void;
 }
 
+function rejectDestroyedCaller<T extends Func, R>({
+  caller,
+  reject,
+}: PendingCall<T, R>): boolean {
+  if (!caller || isModuleContextActive(caller)) {
+    return false;
+  }
+  reject(new ModuleContextInvalidatedError(caller.module));
+  return true;
+}
+
 interface RegisterAttachment<T extends Func> extends Attachment<T> {
   manualDetach: boolean;
 }
@@ -69,13 +80,10 @@ interface AttachmentOptions {
 
 interface RegisteredEntry<T extends RegisterFunction> {
   args: RArgs<T>;
-  module?: string;
-  owner?: string;
+  context?: ActiveModuleExecutionContext;
 }
 
 interface EventEntry<T extends Func> {
-  module?: string;
-  owner?: string;
   func: T;
   context?: ActiveModuleExecutionContext;
 }
@@ -150,19 +158,6 @@ function runAttachment<T extends Func, R>(
   return enterModuleContext(attachment.context, () =>
     invoke(attachment.callback),
   );
-}
-
-interface ExecutionOwnership {
-  module?: string;
-  owner?: string;
-}
-
-function getExecutionOwnership(): ExecutionOwnership {
-  const context = getModuleContext();
-  if (!context) {
-    return {};
-  }
-  return { module: context.module, owner: context.owner ?? context.module };
 }
 
 type RuntimeErrorReporter = NonNullable<
@@ -263,6 +258,9 @@ export class AsyncProxy<T extends AsyncFunc = Func> {
       return Promise.reject(new MissingProviderError());
     }
     if (this.queue.length >= internal.maxPendingOperations) {
+      this.queue = this.queue.filter((call) => !rejectDestroyedCaller(call));
+    }
+    if (this.queue.length >= internal.maxPendingOperations) {
       return Promise.reject(
         new ProviderQueueFullError(
           this[PROXY_BRAND].identity,
@@ -292,8 +290,7 @@ export class AsyncProxy<T extends AsyncFunc = Func> {
     const pending = this.queue;
     this.queue = [];
     for (const call of pending) {
-      if (call.caller && !isModuleContextActive(call.caller)) {
-        call.reject(new ModuleContextInvalidatedError(call.caller.module));
+      if (rejectDestroyedCaller(call)) {
         continue;
       }
       runAsCapturedCaller(call.caller, () =>
@@ -406,7 +403,7 @@ export class RegisteringProxy<
     if (!attachment && internal.testStubMode) {
       throw new MissingProviderError();
     }
-    this.registered.set(id, { ...getExecutionOwnership(), args });
+    this.registered.set(id, { args, context: captureModuleContext() });
     if (attachment) {
       runAttachment(attachment, (callback) => callback(id, ...args));
     }
@@ -414,33 +411,26 @@ export class RegisteringProxy<
 
   /** Unregisters an entry from the provider. */
   public unregister(id: RID<T>) {
-    if (!this.registered.has(id)) {
+    if (!this.registered.delete(id)) {
       return;
     }
     const attachment = this.handlers.unregister;
-    try {
-      if (attachment) {
-        runAttachment(attachment, (callback) => callback(id));
-      }
-    } finally {
-      this.registered.delete(id);
+    if (attachment) {
+      runAttachment(attachment, (callback) => callback(id));
     }
   }
 
   /** Unregisters every entry owned by a destroyed module. */
   public unregisterModule(module: string) {
-    this.unregisterMatching((entry) => entry.module === module, module);
+    this.unregisterMatching((entry) => entry.context?.module === module);
   }
 
   /** Unregisters every entry owned by a destroyed module generation. */
   public unregisterOwner(owner: string) {
-    this.unregisterMatching((entry) => entry.owner === owner, owner);
+    this.unregisterMatching((entry) => entry.context?.owner === owner);
   }
 
-  private unregisterMatching(
-    matches: (entry: RegisteredEntry<T>) => boolean,
-    owner: string,
-  ) {
+  private unregisterMatching(matches: (entry: RegisteredEntry<T>) => boolean) {
     for (const [id, entry] of this.registered) {
       if (!matches(entry)) {
         continue;
@@ -452,11 +442,14 @@ export class RegisteringProxy<
           error,
           "unregister",
           this[PROXY_BRAND].identity,
-          owner,
+          entry.context?.module,
           id,
         );
       } finally {
-        this.registered.delete(id);
+        const restored = this.registered.get(id);
+        if (restored && matches(restored)) {
+          this.registered.delete(id);
+        }
       }
     }
   }
@@ -526,15 +519,20 @@ export class RegisteringProxy<
   }
 
   private replayRegistrations(attachment: RegisterAttachment<T>) {
-    for (const [id, entry] of this.registered) {
+    for (const [id, entry] of new Map(this.registered)) {
+      if (this.registered.get(id) !== entry) {
+        continue;
+      }
       try {
-        runAttachment(attachment, (callback) => callback(id, ...entry.args));
+        runAsCapturedCaller(entry.context, () =>
+          runAttachment(attachment, (callback) => callback(id, ...entry.args)),
+        );
       } catch (error) {
         reportRuntimeError(
           error,
           "register-replay",
           this[PROXY_BRAND].identity,
-          entry.module,
+          entry.context?.module,
           id,
         );
       }
@@ -556,7 +554,7 @@ export class EventProxy<T extends EventFunction = EventFunction> {
 
   /** Emits to every handler, reporting failures without aborting later handlers. */
   public emit(...args: Parameters<T>) {
-    for (const { func, context, module } of this.registered) {
+    for (const { func, context } of this.registered) {
       try {
         enterModuleContext(context, () => func(...args));
       } catch (error) {
@@ -564,7 +562,7 @@ export class EventProxy<T extends EventFunction = EventFunction> {
           error,
           "event-emit",
           this[PROXY_BRAND].identity,
-          module,
+          context?.module,
         );
       }
     }
@@ -575,11 +573,13 @@ export class EventProxy<T extends EventFunction = EventFunction> {
     if (this.registered.some((existing) => existing.func === func)) {
       return;
     }
-    this.registered.push({
-      ...getExecutionOwnership(),
-      func,
-      context: captureModuleContext(),
-    });
+    this.registered = [
+      ...this.registered,
+      {
+        func,
+        context: captureModuleContext(),
+      },
+    ];
   }
 
   /** Unregisters a handler. */
@@ -590,13 +590,15 @@ export class EventProxy<T extends EventFunction = EventFunction> {
   /** Unregisters handlers owned by a destroyed module. */
   public unregisterModule(module: string) {
     this.registered = this.registered.filter(
-      (entry) => entry.module !== module,
+      (entry) => entry.context?.module !== module,
     );
   }
 
   /** Unregisters handlers owned by a destroyed module generation. */
   public unregisterOwner(owner: string) {
-    this.registered = this.registered.filter((entry) => entry.owner !== owner);
+    this.registered = this.registered.filter(
+      (entry) => entry.context?.owner !== owner,
+    );
   }
 }
 

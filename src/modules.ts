@@ -146,11 +146,11 @@ function getDestroyedOwner(module: string): string {
  */
 function releaseOwnerRegistrations(module: string, owner: string) {
   for (const cleanup of internal.knownAsync.get(owner) ?? []) {
-    runCleanup(cleanup, owner, "detach-async-provider");
+    runCleanup(cleanup, module, "detach-async-provider");
   }
   internal.knownAsync.delete(owner);
   for (const cleanup of internal.knownRegisters.get(owner) ?? []) {
-    runCleanup(cleanup, owner, "detach-registering-provider");
+    runCleanup(cleanup, module, "detach-registering-provider");
   }
   internal.knownRegisters.delete(owner);
   for (const proxy of internal.registeringProxies) {
@@ -324,8 +324,9 @@ export const GetModuleInfo = InterfaceFunction<(module: string) => ModuleInfo>(
 /**
  * Load a new module with the given ID and configuration.
  *
- * Loads the module code and optionally constructs and starts the module.
- * If the module is already loaded, this may update its configuration.
+ * Loads the module code, constructs the module and optionally starts it.
+ * A module already loaded under the ID is stopped and destroyed first, then
+ * replaced.
  *
  * @param module Unique identifier for the module
  * @param configuration Module configuration including source information
@@ -341,13 +342,13 @@ export const LoadModule =
   >("modules.LoadModule");
 
 /**
- * Start a loaded but inactive module.
+ * Start a constructed module.
  *
- * Transitions a module from 'loaded' or 'constructed' state to 'active'.
- * Has no effect if the module is already active.
+ * Transitions a module from 'constructed' state to 'active'.
+ * Has no effect on a module in another state or on an unknown ID.
  *
  * @param module The module ID to start
- * @throws Error if the module is not loaded or cannot be started
+ * @throws Error if the module fails to start
  */
 export const StartModule = InterfaceFunction<(module: string) => void>(
   "modules.StartModule",
@@ -357,22 +358,23 @@ export const StartModule = InterfaceFunction<(module: string) => void>(
  * Stop an active module.
  *
  * Transitions a module from 'active' state to 'constructed'.
- * Has no effect if the module is not active.
+ * Has no effect if the module is not active or the ID is unknown.
  *
  * @param module The module ID to stop
- * @throws Error if the module is not loaded or cannot be stopped
+ * @throws Error if the module fails to stop
  */
 export const StopModule =
   InterfaceFunction<(module: string) => void>("modules.StopModule");
 
 /**
- * Destroy a stopped module.
+ * Destroy a module instance.
  *
- * Releases all resources associated with the module instance.
- * The module remains loaded but transitions to 'loaded' state from 'constructed'.
+ * Stops the module first if it is active, then releases all resources
+ * associated with the instance. The module goes back to the 'loaded' state.
+ * Has no effect if the module has no instance or the ID is unknown.
  *
  * @param module The module ID to destroy
- * @throws Error if the module is active or not loaded
+ * @throws Error if the module fails to stop or to destroy
  */
 export const DestroyModule = InterfaceFunction<(module: string) => void>(
   "modules.DestroyModule",

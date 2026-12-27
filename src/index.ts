@@ -126,13 +126,20 @@ function assertProxyMethod(
 function leasedPlan(
   proxy: UnparsedRecord,
   name: "onCall" | "onHandlers",
+  receiver: UnparsedRecord,
   handlers: Func[],
 ): AttachmentPlan {
+  const callbacks = handlers.map((handler) =>
+    Function.prototype.bind.call<Func, [UnparsedRecord], Func>(
+      handler,
+      receiver,
+    ),
+  );
   return {
     attach: () => {
       const attach = name === "onCall" ? proxy.onCall : proxy.onHandlers;
       assertProxyMethod(attach, name);
-      const lease: unknown = attach.call(proxy, ...handlers);
+      const lease: unknown = attach.call(proxy, ...callbacks);
       return () => {
         const detach = proxy.detach;
         assertProxyMethod(detach, "detach");
@@ -155,7 +162,11 @@ function assertAcyclic(value: Unparsed, label: string) {
   const active = new WeakSet<object>();
 
   const visit = (current: Unparsed, path: string) => {
-    if (!isRecord(current) || visited.has(current)) {
+    if (
+      !isRecord(current) ||
+      visited.has(current) ||
+      IsInterfaceProxy(current)
+    ) {
       return;
     }
     if (active.has(current)) {
@@ -185,6 +196,7 @@ function assertFunction(value: Unparsed, path: string): asserts value is Func {
 function planProxyAttachment(
   proxy: Unparsed,
   implementation: Unparsed,
+  receiver: UnparsedRecord,
   path: string,
 ): AttachmentPlan | undefined {
   if (IsInterfaceProxy(proxy, "event")) {
@@ -195,7 +207,7 @@ function planProxyAttachment(
   }
   if (IsInterfaceProxy(proxy, "async")) {
     assertFunction(implementation, path);
-    return leasedPlan(proxy, "onCall", [implementation]);
+    return leasedPlan(proxy, "onCall", receiver, [implementation]);
   }
   if (!IsInterfaceProxy(proxy, "registering")) {
     return;
@@ -207,7 +219,10 @@ function planProxyAttachment(
   assertFunction(register, `${path}.register`);
   const unregister = implementation.unregister;
   assertFunction(unregister, `${path}.unregister`);
-  return leasedPlan(proxy, "onHandlers", [register, unregister]);
+  return leasedPlan(proxy, "onHandlers", implementation, [
+    register,
+    unregister,
+  ]);
 }
 
 /**
@@ -234,7 +249,12 @@ function createAttachmentPlan(
   for (const [key, declared] of Object.entries(declaration)) {
     const implemented = implementedAt(implementation, key);
     const proxy = carriesProxy(declared) ? declared.proxy : declared;
-    const proxyPlan = planProxyAttachment(proxy, implemented, `${path}.${key}`);
+    const proxyPlan = planProxyAttachment(
+      proxy,
+      implemented,
+      implementation,
+      `${path}.${key}`,
+    );
     if (proxyPlan) {
       plans.push(proxyPlan);
       continue;
@@ -294,6 +314,7 @@ function isThenable(value: Unparsed): value is PromiseLike<unknown> {
  * for cross-module communication. EventProxy declarations need no implementation.
  * Validates all required handlers before attaching: async proxies need a function,
  * and registering proxies need both register and unregister callbacks.
+ * Each handler is called with the object that holds it as `this`.
  * When attaching a handler throws, every handler this call attached is detached
  * by its own lease before the error propagates. A provider attached by another
  * call stays attached.

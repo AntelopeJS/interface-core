@@ -86,6 +86,19 @@ describe("ImplementInterface validation", () => {
     );
   });
 
+  it("attaches to a proxy whose queued call has an argument that refers to itself", async () => {
+    const proxy = new AsyncProxy<(value: SelfReferencing) => string>(
+      "test.queued-cycle",
+    );
+    const argument: SelfReferencing = {};
+    argument.self = argument;
+    const pending = proxy.call(argument);
+
+    ImplementInterface({ proxy }, { proxy: () => "served" });
+
+    expect(await pending).to.equal("served");
+  });
+
   it("attaches the methods a class instance implements through its prototype", async () => {
     class Provider {
       greet() {
