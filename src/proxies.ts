@@ -409,21 +409,15 @@ export class RegisteringProxy<
 
   /** Unregisters every entry owned by a destroyed module. */
   public unregisterModule(module: string) {
-    this.unregisterMatching(
-      (entry) => entry.context?.module === module,
-      module,
-    );
+    this.unregisterMatching((entry) => entry.context?.module === module);
   }
 
   /** Unregisters every entry owned by a destroyed module generation. */
   public unregisterOwner(owner: string) {
-    this.unregisterMatching((entry) => entry.context?.owner === owner, owner);
+    this.unregisterMatching((entry) => entry.context?.owner === owner);
   }
 
-  private unregisterMatching(
-    matches: (entry: RegisteredEntry<T>) => boolean,
-    owner: string,
-  ) {
+  private unregisterMatching(matches: (entry: RegisteredEntry<T>) => boolean) {
     for (const [id, entry] of this.registered) {
       if (!matches(entry)) {
         continue;
@@ -435,7 +429,7 @@ export class RegisteringProxy<
           error,
           "unregister",
           this[PROXY_BRAND].identity,
-          owner,
+          entry.context?.module,
           id,
         );
       } finally {

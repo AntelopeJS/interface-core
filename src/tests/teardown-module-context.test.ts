@@ -61,6 +61,29 @@ describe("teardown under the destroyed module's own context", () => {
     expect([...routes]).to.deep.equal([]);
   });
 
+  it("names the module, not its generation, in the errors of a release", () => {
+    const context = { module: "consumer", owner: "consumer#7" };
+    const proxy = new RegisteringProxy<(id: string) => void>(
+      "teardown.release-error-module",
+    );
+    const fail = () => {
+      throw new Error("release failed");
+    };
+    const modules: unknown[] = [];
+    internal.runtimeErrorReporter = (_, details) => {
+      modules.push(details.module);
+    };
+    proxy.onHandlers(() => undefined, fail, true);
+    internal.addAsyncProxy(context.owner, { detach: fail });
+    RunWithModuleContext(context, () => proxy.register("entry"));
+
+    RunWithModuleContext(context, () =>
+      Events.ModuleDestroyed.emit("consumer"),
+    );
+
+    expect(modules).to.deep.equal(["consumer", "consumer"]);
+  });
+
   it("still invalidates the context once teardown is done", () => {
     const captures: NonNullable<ReturnType<typeof captureModuleContext>>[] = [];
     RunWithModuleContext({ module: "gone", owner: "gone#1" }, () => {

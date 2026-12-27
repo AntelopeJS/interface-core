@@ -146,11 +146,11 @@ function getDestroyedOwner(module: string): string {
  */
 function releaseOwnerRegistrations(module: string, owner: string) {
   for (const cleanup of internal.knownAsync.get(owner) ?? []) {
-    runCleanup(cleanup, owner, "detach-async-provider");
+    runCleanup(cleanup, module, "detach-async-provider");
   }
   internal.knownAsync.delete(owner);
   for (const cleanup of internal.knownRegisters.get(owner) ?? []) {
-    runCleanup(cleanup, owner, "detach-registering-provider");
+    runCleanup(cleanup, module, "detach-registering-provider");
   }
   internal.knownRegisters.delete(owner);
   for (const proxy of internal.registeringProxies) {
