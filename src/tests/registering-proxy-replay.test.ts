@@ -2,6 +2,53 @@ import { expect } from "chai";
 
 import { RegisteringProxy } from "..";
 import { internal } from "../internal";
+import { Events, RunWithModuleContext } from "../modules";
+
+describe("RegisteringProxy unregister callback that registers the ID again", () => {
+  function attachWithFallback(entries: Map<string, string>) {
+    const proxy = new RegisteringProxy<(id: string, value: string) => void>();
+    RunWithModuleContext({ module: "provider", owner: "provider#1" }, () =>
+      proxy.onHandlers(
+        (id, value) => entries.set(id, value),
+        (id) => {
+          const removed = entries.get(id);
+          entries.delete(id);
+          if (removed !== "fallback") {
+            proxy.register(id, "fallback");
+          }
+        },
+      ),
+    );
+    return proxy;
+  }
+
+  it("can unregister the new entry after a direct unregister", () => {
+    const entries = new Map<string, string>();
+    const proxy = attachWithFallback(entries);
+    proxy.register("page", "custom");
+
+    proxy.unregister("page");
+    expect([...entries]).to.deep.equal([["page", "fallback"]]);
+
+    proxy.unregister("page");
+    expect([...entries]).to.deep.equal([]);
+  });
+
+  it("can unregister the new entry after the registrant's destruction", () => {
+    const entries = new Map<string, string>();
+    const proxy = attachWithFallback(entries);
+    const consumer = { module: "consumer", owner: "consumer#1" };
+    RunWithModuleContext(consumer, () => proxy.register("page", "custom"));
+
+    RunWithModuleContext(consumer, () =>
+      Events.ModuleDestroyed.emit("consumer"),
+    );
+    expect([...entries]).to.deep.equal([["page", "fallback"]]);
+
+    proxy.unregister("page");
+    expect([...entries]).to.deep.equal([]);
+  });
+});
 
 describe("RegisteringProxy onRegister replay", () => {
   let savedReporter: typeof internal.runtimeErrorReporter;

@@ -398,16 +398,12 @@ export class RegisteringProxy<
 
   /** Unregisters an entry from the provider. */
   public unregister(id: RID<T>) {
-    if (!this.registered.has(id)) {
+    if (!this.registered.delete(id)) {
       return;
     }
     const attachment = this.handlers.unregister;
-    try {
-      if (attachment) {
-        runAttachment(attachment, (callback) => callback(id));
-      }
-    } finally {
-      this.registered.delete(id);
+    if (attachment) {
+      runAttachment(attachment, (callback) => callback(id));
     }
   }
 
@@ -443,7 +439,10 @@ export class RegisteringProxy<
           id,
         );
       } finally {
-        this.registered.delete(id);
+        const restored = this.registered.get(id);
+        if (restored && matches(restored)) {
+          this.registered.delete(id);
+        }
       }
     }
   }
