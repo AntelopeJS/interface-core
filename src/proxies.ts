@@ -53,6 +53,17 @@ interface PendingCall<T extends Func, R> {
   reject: (reason?: any) => void;
 }
 
+function rejectDestroyedCaller<T extends Func, R>({
+  caller,
+  reject,
+}: PendingCall<T, R>): boolean {
+  if (!caller || isModuleContextActive(caller)) {
+    return false;
+  }
+  reject(new ModuleContextInvalidatedError(caller.module));
+  return true;
+}
+
 interface RegisterAttachment<T extends Func> extends Attachment<T> {
   manualDetach: boolean;
 }
@@ -247,6 +258,9 @@ export class AsyncProxy<T extends AsyncFunc = Func> {
       return Promise.reject(new MissingProviderError());
     }
     if (this.queue.length >= internal.maxPendingOperations) {
+      this.queue = this.queue.filter((call) => !rejectDestroyedCaller(call));
+    }
+    if (this.queue.length >= internal.maxPendingOperations) {
       return Promise.reject(
         new ProviderQueueFullError(
           this[PROXY_BRAND].identity,
@@ -276,8 +290,7 @@ export class AsyncProxy<T extends AsyncFunc = Func> {
     const pending = this.queue;
     this.queue = [];
     for (const call of pending) {
-      if (call.caller && !isModuleContextActive(call.caller)) {
-        call.reject(new ModuleContextInvalidatedError(call.caller.module));
+      if (rejectDestroyedCaller(call)) {
         continue;
       }
       runAsCapturedCaller(call.caller, () =>

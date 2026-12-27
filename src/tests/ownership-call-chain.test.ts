@@ -6,6 +6,7 @@ import {
   ReleaseOwner,
   RunWithModuleContext,
 } from "../modules";
+import { internal } from "../internal";
 import { rejectionOf } from "./rejection";
 import {
   AsyncProxy,
@@ -119,6 +120,24 @@ describe("call chain: queued calls", () => {
 
     expect(isModuleContextInvalidatedError(await pending)).to.equal(true);
     expect(served).to.equal(0);
+  });
+});
+
+describe("call chain: a queue filled by a destroyed module", () => {
+  it("rejects its calls and queues a live module's call in their place", async () => {
+    const proxy = new AsyncProxy<() => string>();
+    const abandoned = inModule("a", "a#18", () =>
+      Array.from({ length: internal.maxPendingOperations }, () =>
+        rejectionOf(proxy.call(), isModuleContextInvalidatedError),
+      ),
+    );
+    destroy("a", "a#18");
+
+    const pending = inModule("a", "a#19", () => proxy.call());
+    await Promise.all(abandoned);
+    inModule("b", "b#12", () => proxy.onCall(() => "served"));
+
+    expect(await pending).to.equal("served");
   });
 });
 
