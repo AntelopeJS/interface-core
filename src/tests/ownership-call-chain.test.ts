@@ -275,6 +275,22 @@ describe("call chain: an interface's own context", () => {
     expect([...entries]).to.deep.equal([]);
   });
 
+  it("replays a stored registration in the registrant's context, so what it forwards is the registrant's", () => {
+    const handlers = new RegisteringProxy<Register>();
+    const c = new RegisteringProxy<Register>();
+    const entries = new Set<string>();
+    attachRegistry(c, entries, "c", "c#6");
+    inModule("a", "a#17", () => handlers.register("x"));
+
+    RunWithModuleContext({ ...INTERFACE, owner: "interface-s#instance" }, () =>
+      handlers.onRegister((id) => c.register(`c:${id}`)),
+    );
+
+    expect([...entries]).to.deep.equal(["c:x"]);
+    destroy("a", "a#17");
+    expect([...entries]).to.deep.equal([]);
+  });
+
   it("replays a call queued outside any context with no context", async () => {
     const call = new AsyncProxy<() => string | undefined>();
     const pending = call.call();

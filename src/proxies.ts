@@ -518,7 +518,9 @@ export class RegisteringProxy<
         continue;
       }
       try {
-        runAttachment(attachment, (callback) => callback(id, ...entry.args));
+        runAsCapturedCaller(entry.context, () =>
+          runAttachment(attachment, (callback) => callback(id, ...entry.args)),
+        );
       } catch (error) {
         reportRuntimeError(
           error,
