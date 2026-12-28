@@ -170,8 +170,10 @@ ch.Debug("query", { ms: 12 });
   each module. Provider callbacks run in the provider's context and event handlers in their
   registrant's; a function passed as an argument runs in whichever context invokes it.
 - `RegisteringProxy` replays existing registrations to a newly attached provider (hot reload safe);
-  `EventProxy.register` deduplicates by function identity; both auto-clean handlers of destroyed
-  modules via `Events.ModuleDestroyed`.
+  `EventProxy.register` deduplicates by function identity and module, and an emission calls a
+  function once however many modules registered it; both auto-clean handlers of destroyed modules
+  via `Events.ModuleDestroyed`, so a module never receives its own `ModuleDestroyed`: clean up in
+  its `destroy` callback.
 - `AsyncProxy<F>` and `InterfaceFunction<F>` take one type argument; the result type is
   `Awaited<ReturnType<F>>`.
 - A `RegisteringProxy` without a type argument types the id and arguments as `unknown`; pass the

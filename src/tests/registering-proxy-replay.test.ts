@@ -5,9 +5,17 @@ import { internal } from "../internal";
 import { Events, RunWithModuleContext } from "../modules";
 
 describe("RegisteringProxy unregister callback that registers the ID again", () => {
-  function attachWithFallback(entries: Map<string, string>) {
+  type Run = (attach: () => void) => void;
+  const inProviderContext: Run = (attach) => {
+    RunWithModuleContext({ module: "provider", owner: "provider#1" }, attach);
+  };
+  const outsideAnyContext: Run = (attach) => {
+    attach();
+  };
+
+  function attachWithFallback(entries: Map<string, string>, run: Run) {
     const proxy = new RegisteringProxy<(id: string, value: string) => void>();
-    RunWithModuleContext({ module: "provider", owner: "provider#1" }, () =>
+    run(() =>
       proxy.onHandlers(
         (id, value) => entries.set(id, value),
         (id) => {
@@ -17,6 +25,7 @@ describe("RegisteringProxy unregister callback that registers the ID again", () 
             proxy.register(id, "fallback");
           }
         },
+        true,
       ),
     );
     return proxy;
@@ -24,7 +33,7 @@ describe("RegisteringProxy unregister callback that registers the ID again", () 
 
   it("can unregister the new entry after a direct unregister", () => {
     const entries = new Map<string, string>();
-    const proxy = attachWithFallback(entries);
+    const proxy = attachWithFallback(entries, inProviderContext);
     proxy.register("page", "custom");
 
     proxy.unregister("page");
@@ -34,20 +43,25 @@ describe("RegisteringProxy unregister callback that registers the ID again", () 
     expect([...entries]).to.deep.equal([]);
   });
 
-  it("can unregister the new entry after the registrant's destruction", () => {
-    const entries = new Map<string, string>();
-    const proxy = attachWithFallback(entries);
-    const consumer = { module: "consumer", owner: "consumer#1" };
-    RunWithModuleContext(consumer, () => proxy.register("page", "custom"));
+  for (const [provider, run] of [
+    ["a module", inProviderContext],
+    ["code outside any module", outsideAnyContext],
+  ] as const) {
+    it(`can unregister the new entry after the registrant's destruction, with ${provider} as provider`, () => {
+      const entries = new Map<string, string>();
+      const proxy = attachWithFallback(entries, run);
+      const consumer = { module: "consumer", owner: "consumer#1" };
+      RunWithModuleContext(consumer, () => proxy.register("page", "custom"));
 
-    RunWithModuleContext(consumer, () =>
-      Events.ModuleDestroyed.emit("consumer"),
-    );
-    expect([...entries]).to.deep.equal([["page", "fallback"]]);
+      RunWithModuleContext(consumer, () =>
+        Events.ModuleDestroyed.emit("consumer"),
+      );
+      expect([...entries]).to.deep.equal([["page", "fallback"]]);
 
-    proxy.unregister("page");
-    expect([...entries]).to.deep.equal([]);
-  });
+      proxy.unregister("page");
+      expect([...entries]).to.deep.equal([]);
+    });
+  }
 });
 
 describe("RegisteringProxy onRegister replay", () => {

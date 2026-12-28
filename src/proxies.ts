@@ -278,7 +278,6 @@ export class RegisteringProxy<
 
   public constructor(identity?: string) {
     this[PROXY_BRAND] = createBrand("registering", identity);
-    internal.registeringProxies.add(this);
   }
 
   /**
@@ -355,6 +354,7 @@ export class RegisteringProxy<
       throw new MissingProviderError();
     }
     this.registered.set(id, { args, context: captureModuleContext() });
+    internal.registeringProxies.add(this);
     if (attachment) {
       runAttachment(attachment, (callback) => callback(id, ...args));
     }
@@ -364,6 +364,9 @@ export class RegisteringProxy<
   public unregister(id: RID<T>) {
     if (!this.registered.delete(id)) {
       return;
+    }
+    if (this.registered.size === 0) {
+      internal.registeringProxies.delete(this);
     }
     const attachment = this.handlers.unregister;
     if (attachment) {
@@ -397,9 +400,11 @@ export class RegisteringProxy<
           id,
         );
       } finally {
-        const restored = this.registered.get(id);
-        if (restored && matches(restored)) {
+        const current = this.registered.get(id);
+        if (current === entry) {
           this.registered.delete(id);
+        } else if (current && matches(current)) {
+          this.registered.set(id, { args: current.args });
         }
       }
     }
@@ -500,12 +505,19 @@ export class EventProxy<T extends EventFunction = EventFunction> {
 
   public constructor(identity?: string) {
     this[PROXY_BRAND] = createBrand("event", identity);
-    internal.knownEvents.add(this);
   }
 
-  /** Emits to every handler, reporting failures without aborting later handlers. */
+  /**
+   * Emits to every handler, reporting failures without aborting later handlers.
+   * A handler whose module is destroyed during the emission is not called.
+   */
   public emit(...args: Parameters<T>) {
+    const called = new Set<T>();
     for (const { func, context } of this.registered) {
+      if (called.has(func) || (context && !isModuleContextActive(context))) {
+        continue;
+      }
+      called.add(func);
       try {
         enterModuleContext(context, () => func(...args));
       } catch (error) {
@@ -519,37 +531,41 @@ export class EventProxy<T extends EventFunction = EventFunction> {
     }
   }
 
-  /** Registers a handler once. */
+  /** Registers a handler once for each module, and calls it once per emission. */
   public register(func: T) {
-    if (this.registered.some((existing) => existing.func === func)) {
+    const context = captureModuleContext();
+    const isRegistered = this.registered.some(
+      (entry) =>
+        entry.func === func &&
+        entry.context?.ownershipToken === context?.ownershipToken,
+    );
+    if (isRegistered) {
       return;
     }
-    this.registered = [
-      ...this.registered,
-      {
-        func,
-        context: captureModuleContext(),
-      },
-    ];
+    this.registered = [...this.registered, { func, context }];
+    internal.knownEvents.add(this);
   }
 
-  /** Unregisters a handler. */
+  /** Unregisters a handler, whichever modules registered it. */
   public unregister(fn: T) {
-    this.registered = this.registered.filter(({ func }) => func !== fn);
+    this.keep(({ func }) => func !== fn);
   }
 
   /** Unregisters handlers owned by a destroyed module. */
   public unregisterModule(module: string) {
-    this.registered = this.registered.filter(
-      (entry) => entry.context?.module !== module,
-    );
+    this.keep(({ context }) => context?.module !== module);
   }
 
   /** Unregisters handlers owned by a destroyed module generation. */
   public unregisterOwner(owner: string) {
-    this.registered = this.registered.filter(
-      (entry) => entry.context?.owner !== owner,
-    );
+    this.keep(({ context }) => context?.owner !== owner);
+  }
+
+  private keep(isKept: (entry: EventEntry<T>) => boolean) {
+    this.registered = this.registered.filter(isKept);
+    if (this.registered.length === 0) {
+      internal.knownEvents.delete(this);
+    }
   }
 }
 
