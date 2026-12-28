@@ -1,4 +1,9 @@
+import { runAsCapturedCaller } from "../internal";
 import { EventProxy } from "../proxies";
+import { setRuntimeErrorLogger } from "../runtime-errors";
+
+const RUNTIME_ERROR_CHANNEL = "interface-core";
+const ERROR_LEVEL = 40;
 
 /**
  * Represents a structured log entry in the Antelopejs logging system.
@@ -27,4 +32,28 @@ export interface Log {
  * and process them as needed (e.g., write to console, file, or send to a logging service).
  * Provides module-aware event handler management with automatic cleanup.
  */
-export default new EventProxy<(log: Log) => void>();
+const eventLog = new EventProxy<(log: Log) => void>();
+export default eventLog;
+
+let isLoggingRuntimeError = false;
+
+setRuntimeErrorLogger((error, { operation, module, proxyIdentity }) => {
+  if (isLoggingRuntimeError) {
+    return;
+  }
+  const subject = proxyIdentity ? ` on ${proxyIdentity}` : "";
+  const owner = module ? ` for module "${module}"` : "";
+  isLoggingRuntimeError = true;
+  try {
+    runAsCapturedCaller(undefined, () =>
+      eventLog.emit({
+        time: Date.now(),
+        channel: RUNTIME_ERROR_CHANNEL,
+        levelId: ERROR_LEVEL,
+        args: [`${operation} failed${subject}${owner}:`, error],
+      }),
+    );
+  } finally {
+    isLoggingRuntimeError = false;
+  }
+});

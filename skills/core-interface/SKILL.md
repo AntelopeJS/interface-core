@@ -169,6 +169,8 @@ ch.Debug("query", { ms: 12 });
 - Module attribution (`GetResponsibleModule`) reads the async module context the core enters for
   each module. Provider callbacks run in the provider's context and event handlers in their
   registrant's; a function passed as an argument runs in whichever context invokes it.
+- An error thrown by an event handler, a replayed registration, or a module's cleanup reaches no
+  caller: it is logged at level `ERROR` on the `interface-core` channel, and the rest still runs.
 - `RegisteringProxy` replays existing registrations to a newly attached provider (hot reload safe);
   `EventProxy.register` deduplicates by function identity; both auto-clean handlers of destroyed
   modules via `Events.ModuleDestroyed`.

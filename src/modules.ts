@@ -17,6 +17,7 @@ import {
   type RuntimeCleanup,
   runWithModuleContext,
 } from "./internal";
+import { handleRuntimeError } from "./runtime-errors";
 
 /** Runs work with module ownership and an optional provider route across awaits. */
 export function RunWithModuleContext<T>(
@@ -128,7 +129,7 @@ function runCleanup(
       cleanup.detach();
     }
   } catch (error) {
-    internal.runtimeErrorReporter?.(error, { operation, module });
+    handleRuntimeError(error, { operation, module });
   }
 }
 
@@ -157,17 +158,14 @@ function releaseOwnerRegistrations(module: string, owner: string) {
     try {
       proxy.unregisterOwner(owner);
     } catch (error) {
-      internal.runtimeErrorReporter?.(error, {
-        operation: "unregister-module",
-        module,
-      });
+      handleRuntimeError(error, { operation: "unregister-module", module });
     }
   }
   for (const proxy of internal.knownEvents) {
     try {
       proxy.unregisterOwner(owner);
     } catch (error) {
-      internal.runtimeErrorReporter?.(error, {
+      handleRuntimeError(error, {
         operation: "unregister-event-module",
         module,
       });
