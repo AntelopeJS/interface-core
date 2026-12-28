@@ -1,4 +1,10 @@
 import {
+  type Attachment,
+  type AttachmentLease,
+  unlessReleased,
+  untrackCleanup,
+} from "./attachments";
+import {
   MissingProviderError,
   ModuleContextInvalidatedError,
   ProviderQueueFullError,
@@ -35,16 +41,7 @@ type RArgs<T> = T extends (id: any, ...args: infer P) => void ? P : never;
 const DEFAULT_OWNER = "@antelopejs/interface-core/default-provider";
 const INTERFACE_CONTEXT_KIND = "interface";
 
-/** The handle of one provider attachment, used to detach exactly that attachment. */
-export interface AttachmentLease {
-  generation: number;
-  owner: string;
-}
-
-interface Attachment<T> extends AttachmentLease {
-  callback: T;
-  context?: ActiveModuleExecutionContext;
-}
+export type { AttachmentLease } from "./attachments";
 
 interface PendingCall<T extends Func, R> {
   args: Parameters<T>;
@@ -64,13 +61,9 @@ function rejectDestroyedCaller<T extends Func, R>({
   return true;
 }
 
-interface RegisterAttachment<T extends Func> extends Attachment<T> {
-  manualDetach: boolean;
-}
-
 interface RegisterHandlers<T extends RegisterFunction> {
-  register?: RegisterAttachment<T>;
-  unregister?: RegisterAttachment<(id: RID<T>) => void>;
+  register?: Attachment<T>;
+  unregister?: Attachment<(id: RID<T>) => void>;
 }
 
 interface AttachmentOptions {
@@ -172,17 +165,13 @@ export class AsyncProxy<T extends AsyncFunc = Func> {
     manualDetach?: boolean,
   ): AttachmentLease {
     const lease = createLease(getAttachmentOwner());
-    const attachment = {
+    const attachment: Attachment<Provider<T>> = {
       callback,
       context: captureProviderContext(),
+      cleanup: manualDetach ? undefined : { cleanup: () => this.detach(lease) },
       ...lease,
     };
-    this.attachment = attachment;
-    if (!manualDetach) {
-      internal.addAsyncProxy(lease.owner, {
-        cleanup: () => this.detach(lease),
-      });
-    }
+    this.replaceAttachment(attachment);
     this.replayQueue(attachment);
     return lease;
   }
@@ -190,8 +179,28 @@ export class AsyncProxy<T extends AsyncFunc = Func> {
   /** Detaches the leased attachment, or the current one when called without a lease. */
   public detach(lease?: AttachmentLease) {
     if (!lease || matchesLease(this.attachment, lease)) {
-      this.attachment = undefined;
+      this.replaceAttachment(undefined);
     }
+  }
+
+  private replaceAttachment(attachment?: Attachment<Provider<T>>) {
+    if (this.attachment) {
+      untrackCleanup(internal.knownAsync, this.attachment);
+    }
+    this.attachment = attachment;
+    if (attachment?.cleanup) {
+      internal.addAsyncProxy(attachment.owner, attachment.cleanup);
+    }
+  }
+
+  /** Returns what puts the current provider back once its replacement is detached. */
+  private holdProvider(): () => void {
+    const held = this.attachment;
+    return () => {
+      if (!this.attachment) {
+        this.replaceAttachment(unlessReleased(held));
+      }
+    };
   }
 
   /** Calls the provider, or queues the call until a provider attaches. */
@@ -302,7 +311,7 @@ export class RegisteringProxy<
       ? attachments.find((attachment) => attachment?.owner === contextOwner)
       : attachments.find((attachment) => Boolean(attachment));
     const options: AttachmentOptions = sibling
-      ? { owner: sibling.owner, manualDetach: sibling.manualDetach }
+      ? { owner: sibling.owner, manualDetach: !sibling.cleanup }
       : { owner: getAttachmentOwner(), manualDetach: false };
     return this.attachUnregister(callback, options);
   }
@@ -310,9 +319,9 @@ export class RegisteringProxy<
   /**
    * Installs both callbacks under one lease before replaying registrations.
    * Replay reports synchronous failures and continues. When the runtime error
-   * reporter rethrows, this lease's callbacks are detached before the error
-   * propagates; provider side effects are not rolled back. Pass the returned
-   * lease to detach both callbacks safely.
+   * reporter rethrows, the callbacks this lease replaced are put back before the
+   * error propagates; provider side effects are not rolled back. Pass the
+   * returned lease to detach both callbacks safely.
    */
   public onHandlers(
     register: T,
@@ -320,32 +329,28 @@ export class RegisteringProxy<
     manualDetach?: boolean,
   ): AttachmentLease {
     const lease = createLease(getAttachmentOwner());
-    const registerAttachment = this.createAttachment(
-      register,
+    const cleanup = this.createCleanup(lease, manualDetach);
+    this.attachAndReplay(
+      {
+        register: this.createAttachment(register, lease, cleanup),
+        unregister: this.createAttachment(unregister, lease, cleanup),
+      },
       lease,
-      manualDetach,
     );
-    this.handlers = {
-      register: registerAttachment,
-      unregister: this.createAttachment(unregister, lease, manualDetach),
-    };
-    this.trackAttachment(lease, Boolean(manualDetach));
-    this.replayOrDetach(registerAttachment, lease);
     return lease;
   }
 
   /** Detaches the leased handlers, or both handlers when called without a lease. */
   public detach(lease?: AttachmentLease) {
     if (!lease) {
-      this.handlers = {};
+      this.replaceHandlers({});
       return;
     }
-    if (matchesLease(this.handlers.register, lease)) {
-      this.handlers.register = undefined;
-    }
-    if (matchesLease(this.handlers.unregister, lease)) {
-      this.handlers.unregister = undefined;
-    }
+    const { register, unregister } = this.handlers;
+    this.replaceHandlers({
+      register: matchesLease(register, lease) ? undefined : register,
+      unregister: matchesLease(unregister, lease) ? undefined : unregister,
+    });
   }
 
   /** Registers an entry with the provider and keeps it for replay on (re)attach. */
@@ -410,14 +415,9 @@ export class RegisteringProxy<
     options: AttachmentOptions,
   ): AttachmentLease {
     const lease = createLease(options.owner);
-    const attachment = this.createAttachment(
-      callback,
-      lease,
-      options.manualDetach,
-    );
-    this.handlers.register = attachment;
-    this.trackAttachment(lease, options.manualDetach);
-    this.replayOrDetach(attachment, lease);
+    const cleanup = this.createCleanup(lease, options.manualDetach);
+    const register = this.createAttachment(callback, lease, cleanup);
+    this.attachAndReplay({ ...this.handlers, register }, lease);
     return lease;
   }
 
@@ -426,50 +426,75 @@ export class RegisteringProxy<
     options: AttachmentOptions,
   ): AttachmentLease {
     const lease = createLease(options.owner);
-    this.handlers.unregister = this.createAttachment(
-      callback,
-      lease,
-      options.manualDetach,
-    );
-    this.trackAttachment(lease, options.manualDetach);
+    const cleanup = this.createCleanup(lease, options.manualDetach);
+    const unregister = this.createAttachment(callback, lease, cleanup);
+    this.replaceHandlers({ ...this.handlers, unregister });
     return lease;
   }
 
-  private trackAttachment(lease: AttachmentLease, manualDetach: boolean) {
-    if (!manualDetach) {
-      internal.addRegisteringProxy(lease.owner, {
-        cleanup: () => this.detach(lease),
-        unregisterModule: (module: string) => this.unregisterModule(module),
-      });
-    }
+  private createCleanup(
+    lease: AttachmentLease,
+    manualDetach?: boolean,
+  ): Attachment<T>["cleanup"] {
+    return manualDetach
+      ? undefined
+      : {
+          cleanup: () => this.detach(lease),
+          unregisterModule: (module: string) => this.unregisterModule(module),
+        };
   }
 
   private createAttachment<F extends Func>(
     callback: F,
     lease: AttachmentLease,
-    manualDetach?: boolean,
-  ): RegisterAttachment<F> {
-    return {
-      callback,
-      context: captureProviderContext(),
-      ...lease,
-      manualDetach: Boolean(manualDetach),
+    cleanup?: Attachment<F>["cleanup"],
+  ): Attachment<F> {
+    return { callback, context: captureProviderContext(), cleanup, ...lease };
+  }
+
+  private replaceHandlers(handlers: RegisterHandlers<T>) {
+    const { register, unregister } = this.handlers;
+    const kept = [handlers.register?.cleanup, handlers.unregister?.cleanup];
+    for (const attachment of [register, unregister]) {
+      if (attachment && !kept.includes(attachment.cleanup)) {
+        untrackCleanup(internal.knownRegisters, attachment);
+      }
+    }
+    this.handlers = handlers;
+    for (const attachment of [handlers.register, handlers.unregister]) {
+      if (attachment?.cleanup) {
+        internal.addRegisteringProxy(attachment.owner, attachment.cleanup);
+      }
+    }
+  }
+
+  /** Returns what puts the current callbacks back once their replacements are detached. */
+  private holdProvider(): () => void {
+    const { register, unregister } = this.handlers;
+    return () => {
+      this.replaceHandlers({
+        register: this.handlers.register ?? unlessReleased(register),
+        unregister: this.handlers.unregister ?? unlessReleased(unregister),
+      });
     };
   }
 
-  private replayOrDetach(
-    attachment: RegisterAttachment<T>,
+  private attachAndReplay(
+    handlers: RegisterHandlers<T> & { register: Attachment<T> },
     lease: AttachmentLease,
   ) {
+    const restore = this.holdProvider();
+    this.replaceHandlers(handlers);
     try {
-      this.replayRegistrations(attachment);
+      this.replayRegistrations(handlers.register);
     } catch (error) {
       this.detach(lease);
+      restore();
       throw error;
     }
   }
 
-  private replayRegistrations(attachment: RegisterAttachment<T>) {
+  private replayRegistrations(attachment: Attachment<T>) {
     for (const [id, entry] of new Map(this.registered)) {
       if (this.registered.get(id) !== entry) {
         continue;

@@ -38,7 +38,7 @@ The generator chooses zero to eight member slots. Each present member has zero t
 
 The sync and async handlers both use `InterfaceFunction`, whose consumer contract always returns a promise. Successful recovery uses a distinct provider marker. The oracle checks the candidate before the retry and checks every recovered handler afterward.
 
-This is randomized testing of real TypeScript code, not an exhaustive proof. It does not cover arbitrary cycles, shared declaration nodes, event subscriptions, pre-existing providers (one case, a released owner failing to replace a healthy provider, is a fixed regression test in `implement-interface-validation.test.ts`), deprecated thenable inputs, concurrent attachment, module destruction interleavings, or rollback of external side effects already performed by a provider callback. The error reporter is part of the generated environment. A returning reporter absorbs replay errors and allows the remaining attachments to proceed.
+This is randomized testing of real TypeScript code, not an exhaustive proof. It does not cover arbitrary cycles, shared declaration nodes, event subscriptions, pre-existing providers (fixed regression tests cover them: a released owner failing to replace a healthy provider in `implement-interface-validation.test.ts`, and a failed attachment putting the replaced provider back in `implement-interface-replacement.test.ts`), deprecated thenable inputs, concurrent attachment, module destruction interleavings, or rollback of external side effects already performed by a provider callback. The error reporter is part of the generated environment. A returning reporter absorbs replay errors and allows the remaining attachments to proceed.
 
 ## Coverage record
 
@@ -47,7 +47,7 @@ Last code synchronization is the commit that makes rollback lease-specific, the 
 | File | Covered functions and role |
 | --- | --- |
 | `src/index.ts` | `ImplementInterface`, `attachImplementation` and its rollback, `leasedPlan`, `assertAcyclic`, `createAttachmentPlan`, `planProxyAttachment`, `assertFunction`, and object recognition during tree validation and attachment. |
-| `src/proxies.ts` | `InterfaceFunction`, `AsyncProxy.onCall`, `AsyncProxy.call`, `AsyncProxy.invoke`, `RegisteringProxy.onHandlers`, `RegisteringProxy.replayOrDetach`, `RegisteringProxy.register`, `RegisteringProxy.unregister`, `RegisteringProxy.replayRegistrations`, `reportRuntimeError`, and attachment ownership capture. |
+| `src/proxies.ts` | `InterfaceFunction`, `AsyncProxy.onCall`, `AsyncProxy.call`, `AsyncProxy.invoke`, `RegisteringProxy.onHandlers`, `RegisteringProxy.attachAndReplay`, `holdProvider` of both classes, `RegisteringProxy.register`, `RegisteringProxy.unregister`, `RegisteringProxy.replayRegistrations`, `reportRuntimeError`, and attachment ownership capture. |
 | `src/internal.ts` | `runWithModuleContext`, `captureModuleContext`, and runtime flags and reporter hooks used during attachment. |
 | `src/modules.ts` | `RunWithModuleContext` supplies provider ownership. `ReleaseOwner` cleans up the fixture, but lifecycle correctness is not verified. |
 | `src/tests/implement-interface-atomicity.test.ts` | Generated trees, candidate and recovery implementations, consumer probes, seed, and both property scenarios. |
@@ -66,7 +66,7 @@ At `1fa59c6`, validation passed 500 runs and attachment replay failed with seed 
 
 The declaration contains `f0`, a real `RegisteringProxy`. A consumer registers `queued` before attachment. `ImplementInterface` installs both handlers, replays `queued`, and the handler throws. The runtime error reporter rethrows, so `ImplementInterface` throws, yet a later consumer still reached `candidate:f0:register,candidate:f0:unregister` instead of `MissingProviderError`. With an interface function before the throwing proxy and another after it, the first answered and the second did not: a partial provider.
 
-The fix has two parts. `RegisteringProxy.onHandlers` and `onRegister` detach their own lease when replay throws. `attachImplementation` keeps one detach function per handler that returned a lease, and calls them in reverse when a later handler throws. A handler that threw before it returned a lease is never detached by `attachImplementation`, so a failed call cannot clear a provider that another call attached. A first version detached with no lease in that case. It cleared a healthy provider when a released owner's call failed while capturing its context, which a cross-model review found and the regression test now covers.
+The fix has two parts. `RegisteringProxy.onHandlers` and `onRegister` detach their own lease when replay throws. `attachImplementation` keeps one detach function per handler that returned a lease, and one function per proxy that puts back the provider it held before. It calls them in reverse when a later handler throws. A handler that threw before it returned a lease is never detached by `attachImplementation`, so a failed call cannot clear a provider that another call attached. A first version detached with no lease in that case. It cleared a healthy provider when a released owner's call failed while capturing its context, which a cross-model review found and the regression test now covers.
 
 ## Mutation evidence
 
@@ -75,5 +75,5 @@ Each scratch change below was applied to the fixed code, caught, and removed. Th
 | Scratch change | Result |
 | --- | --- |
 | Remove the reverse detach loop in `attachImplementation` | 1 failing, `[[{"groups":[],"kind":"sync","present":true,"fault":"valid"},{"groups":[],"kind":"registering","present":true,"fault":"replay"}],true]` |
-| Remove `this.detach(lease)` from `replayOrDetach` | 1 failing, `[[{"groups":[],"kind":"registering","present":true,"fault":"replay"}],true]` |
+| Remove `this.detach(lease)` from `attachAndReplay` | 1 failing, `[[{"groups":[],"kind":"registering","present":true,"fault":"replay"}],true]` |
 | Call `proxyPlan.attach()` while planning, in `createAttachmentPlan` | 2 failing, validation shrinks to `[[{"groups":[],"kind":"sync","present":true,"fault":"valid"},{"groups":[],"kind":"sync","present":true,"fault":"null"}],false]` |

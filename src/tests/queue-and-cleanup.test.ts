@@ -134,3 +134,34 @@ describe("bounded queues and resilient cleanup", () => {
     expect(operations).to.include("event-emit");
   });
 });
+
+describe("the cleanups the runtime keeps for attachments", () => {
+  it("forgets the cleanup of an attachment once it is detached or replaced", () => {
+    const owner = "provider#forgotten";
+    const call = new AsyncProxy<() => string>("test.forgotten-call");
+    const pages = new RegisteringProxy<(id: string) => void>(
+      "test.forgotten-pages",
+    );
+    const trackedCleanups = () => [
+      internal.knownAsync.get(owner)?.size ?? 0,
+      internal.knownRegisters.get(owner)?.size ?? 0,
+    ];
+    const noop = () => undefined;
+
+    RunWithModuleContext({ module: "provider", owner }, () => {
+      const callLease = call.onCall(() => "first");
+      const pagesLease = pages.onHandlers(noop, noop);
+      call.onCall(() => "second");
+      pages.onRegister(noop);
+      expect(trackedCleanups()).to.deep.equal([1, 2]);
+
+      call.detach(callLease);
+      pages.detach(pagesLease);
+      expect(trackedCleanups()).to.deep.equal([1, 1]);
+
+      call.detach();
+      pages.detach();
+      expect(trackedCleanups()).to.deep.equal([0, 0]);
+    });
+  });
+});
