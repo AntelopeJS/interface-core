@@ -154,7 +154,12 @@ function releaseOwnerRegistrations(module: string, owner: string) {
     runCleanup(cleanup, module, "detach-registering-provider");
   }
   internal.knownRegisters.delete(owner);
+  const released = new Set<object>();
   for (const proxy of internal.registeringProxies) {
+    if (released.has(proxy)) {
+      continue;
+    }
+    released.add(proxy);
     try {
       proxy.unregisterOwner(owner);
     } catch (error) {
