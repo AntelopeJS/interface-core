@@ -3,6 +3,7 @@ import {
   ModuleContextInvalidatedError,
   ProviderQueueFullError,
 } from "./errors";
+import { handleRuntimeError } from "./runtime-errors";
 import {
   type ActiveModuleExecutionContext,
   captureModuleContext,
@@ -171,7 +172,7 @@ function reportRuntimeError(
   module?: string,
   registrationId?: RuntimeErrorDetails["registrationId"],
 ) {
-  internal.runtimeErrorReporter?.(error, {
+  handleRuntimeError(error, {
     operation,
     module,
     proxyIdentity,
