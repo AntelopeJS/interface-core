@@ -38,4 +38,20 @@ describe("ReleaseOwner", () => {
     expect(unregistered).to.deep.equal(["entry"]);
     expect(handled).to.equal(0);
   });
+
+  it("detaches callbacks that one owner attached separately", () => {
+    const registry = new RegisteringProxy<(id: string) => void>();
+    const calls: string[] = [];
+    const owner = "separate#instance";
+    RunWithModuleContext({ module: "separate", owner }, () => {
+      registry.onRegister((id) => calls.push(`register:${id}`));
+      registry.onUnregister((id) => calls.push(`unregister:${id}`));
+    });
+
+    ReleaseOwner(owner);
+    registry.register("entry");
+    registry.unregister("entry");
+
+    expect(calls).to.deep.equal([]);
+  });
 });

@@ -111,7 +111,8 @@ export type InterfaceToImpl<T> = T extends infer P
   : never;
 
 interface AttachmentPlan {
-  attach(): () => void;
+  /** Attaches the handlers, and adds what undoes it to `rollbacks` as it goes. */
+  attach(rollbacks: Array<() => void>): void;
 }
 
 function assertProxyMethod(
@@ -121,6 +122,13 @@ function assertProxyMethod(
   if (typeof value !== "function") {
     throw new TypeError(`Interface proxy has no ${name} method.`);
   }
+}
+
+/** False for a proxy built by an older copy of this package. */
+function canHoldProvider(
+  proxy: UnparsedRecord,
+): proxy is UnparsedRecord & { holdProvider(): () => void } {
+  return typeof proxy.holdProvider === "function";
 }
 
 function leasedPlan(
@@ -136,15 +144,18 @@ function leasedPlan(
     ),
   );
   return {
-    attach: () => {
+    attach: (rollbacks) => {
+      if (canHoldProvider(proxy)) {
+        rollbacks.push(proxy.holdProvider());
+      }
       const attach = name === "onCall" ? proxy.onCall : proxy.onHandlers;
       assertProxyMethod(attach, name);
       const lease: unknown = attach.call(proxy, ...callbacks);
-      return () => {
+      rollbacks.push(() => {
         const detach = proxy.detach;
         assertProxyMethod(detach, "detach");
         detach.call(proxy, lease);
-      };
+      });
     },
   };
 }
@@ -157,7 +168,7 @@ function isRecord(value: Unparsed): value is UnparsedRecord {
   return typeof value === "object" && value !== null;
 }
 
-function assertAcyclic(value: Unparsed, label: string) {
+function assertAcyclic(declaration: UnparsedRecord) {
   const visited = new WeakSet<object>();
   const active = new WeakSet<object>();
 
@@ -170,7 +181,7 @@ function assertAcyclic(value: Unparsed, label: string) {
       return;
     }
     if (active.has(current)) {
-      throw new TypeError(`${label} contains a cycle at ${path}.`);
+      throw new TypeError(`declaration contains a cycle at ${path}.`);
     }
     active.add(current);
     for (const [key, child] of Object.entries(current)) {
@@ -180,7 +191,7 @@ function assertAcyclic(value: Unparsed, label: string) {
     visited.add(current);
   };
 
-  visit(value, label);
+  visit(declaration, "declaration");
 }
 
 function carriesProxy(value: Unparsed): value is Func & { proxy: unknown } {
@@ -279,17 +290,16 @@ function attachImplementation(declaration: Unparsed, implementation: Unparsed) {
       "Interface declaration and implementation must be objects.",
     );
   }
-  assertAcyclic(declaration, "declaration");
-  assertAcyclic(implementation, "implementation");
+  assertAcyclic(declaration);
   const plans = createAttachmentPlan(declaration, implementation);
-  const detachers: Array<() => void> = [];
+  const rollbacks: Array<() => void> = [];
   try {
     for (const plan of plans) {
-      detachers.push(plan.attach());
+      plan.attach(rollbacks);
     }
   } catch (error) {
-    for (const detach of detachers.reverse()) {
-      detach();
+    for (const rollback of rollbacks.reverse()) {
+      rollback();
     }
     throw error;
   }
@@ -316,13 +326,13 @@ function isThenable(value: Unparsed): value is PromiseLike<unknown> {
  * and registering proxies need both register and unregister callbacks.
  * Each handler is called with the object that holds it as `this`.
  * When attaching a handler throws, every handler this call attached is detached
- * by its own lease before the error propagates. A provider attached by another
- * call stays attached.
+ * by its own lease, and the provider it replaced is attached again, before the
+ * error propagates.
  *
  * @param declaration The interface declaration to implement
  * @param implementation The implementation of the interface
  * @returns An object containing the declaration and implementation
- * @throws {TypeError} For malformed arguments, object cycles, or missing handlers.
+ * @throws {TypeError} For malformed arguments, a cycle in the declaration, or missing handlers.
  */
 export function ImplementInterface<
   T extends object,

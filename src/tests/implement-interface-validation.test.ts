@@ -72,17 +72,11 @@ describe("ImplementInterface validation", () => {
     );
   });
 
-  it("rejects cycles in declarations and implementations", () => {
+  it("rejects cycles in declarations", () => {
     const declaration: SelfReferencing = {};
     declaration.self = declaration;
     expect(() => ImplementInterface(declaration, {})).to.throw(
       "declaration contains a cycle",
-    );
-
-    const implementation: SelfReferencing = {};
-    implementation.self = implementation;
-    expect(() => ImplementInterface({}, implementation)).to.throw(
-      "implementation contains a cycle",
     );
   });
 
@@ -151,5 +145,23 @@ describe("ImplementInterface validation", () => {
       },
     );
     expect(await proxy.call()).to.equal("resolved");
+  });
+});
+
+describe("ImplementInterface with an implementation that holds more than handlers", () => {
+  it("reads only the declared members of an implementation, which can refer to itself", async () => {
+    const provider = {
+      greet: () => "served",
+      get undeclared(): string {
+        throw new Error("read an undeclared member");
+      },
+      holder: { provider: {} },
+    };
+    provider.holder.provider = provider;
+    const greet = new AsyncProxy<() => string>("test.undeclared-members");
+
+    ImplementInterface({ greet }, provider);
+
+    expect(await greet.call()).to.equal("served");
   });
 });
