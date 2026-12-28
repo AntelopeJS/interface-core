@@ -15,9 +15,11 @@ import {
   type ProxyBrand,
   runAsCapturedCaller,
   type RuntimeErrorDetails,
-  RUNTIME_PROTOCOL_VERSION,
   runWithModuleContext,
 } from "./internal";
+import { createBrand, PROXY_BRAND } from "./proxy-brand";
+
+export { GetInterfaceProxyIdentity, IsInterfaceProxy } from "./proxy-brand";
 
 type Func<A extends any[] = any[], R = any> = (...args: A) => R;
 type AsyncFunc = Func<any[], unknown>;
@@ -29,9 +31,7 @@ type RegisterSignature<Id, Args extends unknown[]> = (
 type RegisterFunction = RegisterSignature<any, any[]>;
 type RID<T> = T extends (id: infer P, ...args: any[]) => void ? P : never;
 type RArgs<T> = T extends (id: any, ...args: infer P) => void ? P : never;
-type ProxyKind = ProxyBrand["kind"];
 
-const PROXY_BRAND = Symbol.for("@antelopejs/interface-core/proxy");
 const DEFAULT_OWNER = "@antelopejs/interface-core/default-provider";
 const INTERFACE_CONTEXT_KIND = "interface";
 
@@ -86,55 +86,6 @@ interface RegisteredEntry<T extends RegisterFunction> {
 interface EventEntry<T extends Func> {
   func: T;
   context?: ActiveModuleExecutionContext;
-}
-
-function createIdentity(kind: ProxyKind, identity?: string) {
-  if (identity) {
-    return `${kind}:${identity}`;
-  }
-  const nextIdentity = internal.nextProxyIdentity++;
-  return `${kind}:anonymous:${nextIdentity}`;
-}
-
-function createBrand(kind: ProxyKind, identity?: string): ProxyBrand {
-  return Object.freeze({
-    protocol: RUNTIME_PROTOCOL_VERSION,
-    kind,
-    identity: createIdentity(kind, identity),
-  });
-}
-
-interface MaybeBranded {
-  readonly [PROXY_BRAND]?: ProxyBrand;
-}
-
-/** Any value a caller may probe for a proxy brand. */
-type Probe = NonNullable<unknown> | null | undefined;
-
-function isObjectLike(value: unknown): value is object {
-  return (typeof value === "object" || typeof value === "function") && !!value;
-}
-
-function readBrand(value: MaybeBranded): ProxyBrand | undefined {
-  const brand = value[PROXY_BRAND];
-  if (!brand || brand.protocol !== RUNTIME_PROTOCOL_VERSION) {
-    return;
-  }
-  return brand;
-}
-
-/** Returns whether a value implements this runtime's stable proxy protocol. */
-export function IsInterfaceProxy(value: Probe, kind?: ProxyKind): boolean {
-  if (!isObjectLike(value)) {
-    return false;
-  }
-  const brand = readBrand(value);
-  return Boolean(brand && (!kind || brand.kind === kind));
-}
-
-/** Returns the identity a proxy was declared with, for diagnostics. */
-export function GetInterfaceProxyIdentity(value: Probe): string | undefined {
-  return isObjectLike(value) ? readBrand(value)?.identity : undefined;
 }
 
 function getAttachmentOwner(): string {
