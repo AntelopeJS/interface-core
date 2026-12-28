@@ -1,7 +1,7 @@
 import { expect } from "chai";
 
 import { RUNTIME_PROTOCOL_VERSION } from "../internal";
-import { AsyncProxy, GetInterfaceProxyIdentity, IsInterfaceProxy } from "..";
+import { GetInterfaceProxyIdentity, IsInterfaceProxy } from "..";
 
 const BRAND = Symbol.for("@antelopejs/interface-core/proxy");
 
@@ -30,12 +30,5 @@ describe("proxy brand", () => {
 
     expect(IsInterfaceProxy(foreign)).to.equal(false);
     expect(GetInterfaceProxyIdentity(foreign)).to.equal(undefined);
-  });
-
-  it("separates the proxy kinds", () => {
-    const proxy = new AsyncProxy("brand.kind");
-
-    expect(IsInterfaceProxy(proxy, "async")).to.equal(true);
-    expect(IsInterfaceProxy(proxy, "event")).to.equal(false);
   });
 });

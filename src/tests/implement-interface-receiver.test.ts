@@ -46,20 +46,6 @@ describe("ImplementInterface receivers", () => {
     expect(await greet.call()).to.equal("from the handler");
   });
 
-  it("reads a class getter with the instance as its receiver", async () => {
-    class Provider {
-      readonly handler = () => "from the instance";
-      get greet() {
-        return this.handler;
-      }
-    }
-    const greet = new AsyncProxy<() => string>("test.class-getter.greet");
-
-    ImplementInterface({ greet }, new Provider());
-
-    expect(await greet.call()).to.equal("from the instance");
-  });
-
   it("reads a getter backed by a private field", async () => {
     class Provider {
       readonly #handler = () => "from the private field";

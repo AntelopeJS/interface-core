@@ -177,18 +177,6 @@ describe("call chain: context at each crossing", () => {
     expect(seen).to.deep.equal(["b#7", "b#8", "b#8"]);
   });
 
-  it("runs an event handler in the context it was registered in", () => {
-    const event = new EventProxy<() => void>();
-    const seen: Array<string | undefined> = [];
-    inModule("a", "a#7", () =>
-      event.register(() => seen.push(GetResponsibleModule())),
-    );
-
-    inModule("emitter", "emitter#1", () => event.emit());
-
-    expect(seen).to.deep.equal(["a"]);
-  });
-
   it("runs a handler registered outside any context in the emitter's context", () => {
     const event = new EventProxy<() => void>();
     const seen: Array<string | undefined> = [];

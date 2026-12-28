@@ -68,7 +68,15 @@ import {
   ListModules,
   type InterfaceConnection,
 } from "@antelopejs/interface-core";
+import type { AntelopeTestConfig } from "@antelopejs/interface-core/config";
 import type { ModuleExecutionContext } from "@antelopejs/interface-core/modules";
+
+type KeyOfAnyMember<T> = T extends unknown ? keyof T : never;
+type SetupOverrides = Exclude<
+  Awaited<ReturnType<NonNullable<AntelopeTestConfig["setup"]>>>,
+  undefined
+>;
+type SetupOverrideKey = KeyOfAnyMember<SetupOverrides>;
 
 const connection: InterfaceConnection = {
   path: "example",
@@ -79,8 +87,13 @@ const context: ModuleExecutionContext = {
   module: "provider",
   owner: "provider#1",
 };
+const setupOverride: SetupOverrideKey = "cacheFolder";
+const setupTakesTestSection: "test" extends SetupOverrideKey ? true : false =
+  false;
 void connection;
 void context;
+void setupOverride;
+void setupTakesTestSection;
 void GetRuntimeInfo;
 void ListModules;
 `;
@@ -109,6 +122,7 @@ const { internal } = require("@antelopejs/interface-core/internal");
 assert.equal(core.GetRuntimeInfo, runtime.GetRuntimeInfo);
 assert.equal(core.RegisterDevServer, runtime.RegisterDevServer);
 assert.equal(core.ListModules, modules.ListModules);
+assert.equal(core.GetModuleInfo, modules.GetModuleInfo);
 assert.equal(core.Events, modules.Events);
 assert.equal(core.IsInterfaceProxy(core.GetRuntimeInfo.proxy), true);
 assert.equal(core.IsInterfaceProxy(core.ListModules.proxy), true);

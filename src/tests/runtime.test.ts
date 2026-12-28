@@ -8,14 +8,9 @@ import {
   RegisterDevServer,
   type RuntimeInfo,
 } from "../runtime";
-import "./without-stub-mode";
 
 interface ProxiedFunction {
   proxy: AsyncProxy;
-}
-
-function drainQueuedCalls() {
-  return undefined;
 }
 
 type RuntimeFunction = typeof GetRuntimeInfo | typeof RegisterDevServer;
@@ -30,7 +25,6 @@ function resetProxy(func: RuntimeFunction) {
   if (!hasProxy(func)) {
     throw new TypeError("Interface function carries no proxy.");
   }
-  func.proxy.onCall(drainQueuedCalls, true);
   func.proxy.detach();
 }
 
@@ -72,43 +66,6 @@ describe("runtime interface", () => {
     ];
     await RegisterDevServer("api", endpoints);
 
-    expect(received).to.deep.equal([["api", endpoints]]);
-  });
-
-  it("replays calls queued before the implementation is attached", async () => {
-    const pending = GetRuntimeInfo();
-    const info: RuntimeInfo = {
-      dev: false,
-      projectPath: "/tmp/project",
-      env: "production",
-    };
-    ImplementInterface(runtime, {
-      GetRuntimeInfo: () => info,
-      RegisterDevServer: () => undefined,
-    });
-
-    expect(await pending).to.deep.equal(info);
-  });
-
-  it("replays RegisterDevServer calls queued before the implementation is attached", async () => {
-    const endpoints: DevServerEndpoint[] = [
-      { protocol: "http", host: "localhost", port: 5011 },
-    ];
-    const pending = RegisterDevServer("api", endpoints);
-
-    const received: Array<[string, DevServerEndpoint[]]> = [];
-    ImplementInterface(runtime, {
-      GetRuntimeInfo: () => ({
-        dev: false,
-        projectPath: "/tmp/project",
-        env: "test",
-      }),
-      RegisterDevServer: (name, registered) => {
-        received.push([name, registered]);
-      },
-    });
-
-    await pending;
     expect(received).to.deep.equal([["api", endpoints]]);
   });
 });

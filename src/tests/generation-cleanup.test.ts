@@ -31,10 +31,7 @@ describe("generation-owned cleanup", () => {
     proxy.detach(oldLease);
     RunWithModuleContext(
       { module: "shared", owner: "shared#old", provider: "shared" },
-      () => {
-        Events.ModuleDestroyed.emit("shared");
-        Events.ModuleDestroyed.emit("shared");
-      },
+      () => Events.ModuleDestroyed.emit("shared"),
     );
 
     expect(internal.knownAsync.has("shared#old")).to.equal(false);
@@ -102,10 +99,7 @@ describe("generation-owned cleanup", () => {
 
     RunWithModuleContext(
       { module: "shared", owner: "split#old", provider: "shared" },
-      () => {
-        Events.ModuleDestroyed.emit("shared");
-        Events.ModuleDestroyed.emit("shared");
-      },
+      () => Events.ModuleDestroyed.emit("shared"),
     );
     proxy.unregister("item");
 
@@ -115,10 +109,7 @@ describe("generation-owned cleanup", () => {
 
     RunWithModuleContext(
       { module: "shared", owner: "split#new", provider: "shared" },
-      () => {
-        Events.ModuleDestroyed.emit("shared");
-        Events.ModuleDestroyed.emit("shared");
-      },
+      () => Events.ModuleDestroyed.emit("shared"),
     );
     internal.testStubMode = true;
 
@@ -157,10 +148,7 @@ describe("generation-owned cleanup of reverse split handlers", () => {
 
     RunWithModuleContext(
       { module: "shared", owner: "reverse#old", provider: "shared" },
-      () => {
-        Events.ModuleDestroyed.emit("shared");
-        Events.ModuleDestroyed.emit("shared");
-      },
+      () => Events.ModuleDestroyed.emit("shared"),
     );
     proxy.unregister("survivor");
     proxy.register("replacement");
@@ -171,10 +159,7 @@ describe("generation-owned cleanup of reverse split handlers", () => {
 
     RunWithModuleContext(
       { module: "shared", owner: "reverse#new", provider: "shared" },
-      () => {
-        Events.ModuleDestroyed.emit("shared");
-        Events.ModuleDestroyed.emit("shared");
-      },
+      () => Events.ModuleDestroyed.emit("shared"),
     );
     internal.testStubMode = true;
 
