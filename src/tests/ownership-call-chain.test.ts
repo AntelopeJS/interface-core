@@ -15,6 +15,7 @@ import {
   isModuleContextInvalidatedError,
   RegisteringProxy,
 } from "..";
+import "./without-stub-mode";
 
 type Register = (id: string, ...values: unknown[]) => void;
 
@@ -354,6 +355,7 @@ describe("call chain: values cross unchanged", () => {
 
     const received = await inModule("a", "a#11", () => proxy.call(...values));
 
+    expect(received).to.have.length(values.length);
     received.forEach((value, index) => expect(value).to.equal(values[index]));
   });
 
@@ -371,6 +373,7 @@ describe("call chain: values cross unchanged", () => {
 
     inModule("a", "a#12", () => proxy.register("x", ...values));
 
+    expect(received).to.have.length(values.length);
     received.forEach((value, index) => expect(value).to.equal(values[index]));
   });
 

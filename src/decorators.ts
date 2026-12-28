@@ -25,8 +25,8 @@ export type ClassDecorator<C = Class> = (t: C) => any;
 
 /**
  * What a member or parameter decorator receives as its target: the class
- * prototype for an instance member, the class itself for a static member or a
- * constructor parameter. Either way, `constructor` is the function that built it.
+ * prototype for an instance member, the class itself for a static member.
+ * Either way, `constructor` is the function that built it.
  */
 export interface DecoratorTarget {
   readonly constructor: Function;

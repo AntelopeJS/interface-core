@@ -10,6 +10,7 @@ import {
   MissingProviderError,
   RegisteringProxy,
 } from "..";
+import "./without-stub-mode";
 
 const memberArbitrary = fc
   .record({

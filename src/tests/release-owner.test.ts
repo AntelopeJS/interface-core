@@ -2,6 +2,7 @@ import { expect } from "chai";
 
 import { ReleaseOwner, RunWithModuleContext } from "../modules";
 import { AsyncProxy, EventProxy, RegisteringProxy } from "..";
+import "./without-stub-mode";
 
 describe("ReleaseOwner", () => {
   it("releases what an owner attached and registered, as a module destruction does", async () => {

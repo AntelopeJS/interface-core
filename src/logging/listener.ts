@@ -21,7 +21,7 @@ export interface Log {
   /** Numeric severity level (higher values indicate higher severity, see Logging.Level enum) */
   levelId: number;
 
-  /** The actual content of the log entry, can be any serializable values */
+  /** The logged values, of any type and as the caller passed them */
   args: unknown[];
 }
 

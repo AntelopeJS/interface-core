@@ -17,7 +17,7 @@ The primitives every AntelopeJS interface is built from, published as `@antelope
 - The unit suites live in `src/tests`. They compile with the package, and mocha runs them from `dist/tests`.
 - `pnpm test` builds `dist` once, runs the unit suites, then runs `test/package-consumer.mjs`: it packs the package, installs the tarball in a temporary consumer, type-checks it with `moduleResolution: node`, and loads it through the root and through the subpaths first. `pnpm run checks` runs both.
 - `pnpm run checks` does not run the docs check (Markdown links and the `docs/` snippets type-checked through `docs/tsconfig.json`). Only CI runs it, through the `docs-files` and `docs-typescript-project` inputs of `ci.yml`.
-- `src/antelope.test.ts` is the `antelopeJs.test` config that `ajs module test` reads. It points at the same `dist/tests` suites. No script here runs it; run it with the `ajs` CLI from `@antelopejs/core` after `pnpm run build`.
+- `src/antelope.test.ts` is the `antelopeJs.test` config that `ajs module test` reads. It points at the same `dist/tests` suites. No script here runs it; run it with `pnpm exec ajs module test .` after `pnpm run build`. It turns stub mode on, in which an unattached proxy refuses calls, so a suite that needs calls to queue imports `src/tests/without-stub-mode.ts`.
 
 <!-- antelopejs-guardrails:start -->
 <!-- Managed by @antelopejs/tooling-configs. `antelopejs-sync` rewrites everything between these markers; write repository-specific guidance outside them. -->

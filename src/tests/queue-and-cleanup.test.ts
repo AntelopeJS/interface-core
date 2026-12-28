@@ -9,6 +9,7 @@ import {
   isProviderQueueFullError,
   RegisteringProxy,
 } from "..";
+import "./without-stub-mode";
 
 describe("bounded queues and resilient cleanup", () => {
   const originalQueueLimit = internal.maxPendingOperations;
