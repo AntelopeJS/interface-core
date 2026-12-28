@@ -48,7 +48,7 @@ export namespace Logging {
      *
      * Use for critical errors that may cause application failure or require immediate attention.
      *
-     * @param args - Values to log, which can be of any type and will be serialized appropriately
+     * @param args - Values to log, of any type; listeners receive them unchanged
      */
     public Error(...args: unknown[]): void {
       emit(Level.ERROR, this.channel, args);
@@ -60,7 +60,7 @@ export namespace Logging {
      * Use for important issues that don't prevent the application from functioning
      * but should be addressed.
      *
-     * @param args - Values to log, which can be of any type and will be serialized appropriately
+     * @param args - Values to log, of any type; listeners receive them unchanged
      */
     public Warn(...args: unknown[]): void {
       emit(Level.WARN, this.channel, args);
@@ -72,7 +72,7 @@ export namespace Logging {
      * Use for general application information and status updates that are useful
      * for understanding the normal operation of the system.
      *
-     * @param args - Values to log, which can be of any type and will be serialized appropriately
+     * @param args - Values to log, of any type; listeners receive them unchanged
      */
     public Info(...args: unknown[]): void {
       emit(Level.INFO, this.channel, args);
@@ -83,7 +83,7 @@ export namespace Logging {
      *
      * Use for detailed information useful for debugging and troubleshooting issues.
      *
-     * @param args - Values to log, which can be of any type and will be serialized appropriately
+     * @param args - Values to log, of any type; listeners receive them unchanged
      */
     public Debug(...args: unknown[]): void {
       emit(Level.DEBUG, this.channel, args);
@@ -95,7 +95,7 @@ export namespace Logging {
      * Use for highly detailed tracing information, typically only enabled during
      * intensive debugging sessions.
      *
-     * @param args - Values to log, which can be of any type and will be serialized appropriately
+     * @param args - Values to log, of any type; listeners receive them unchanged
      */
     public Trace(...args: unknown[]): void {
       emit(Level.TRACE, this.channel, args);
@@ -107,7 +107,7 @@ export namespace Logging {
      * It emits an event with the log entry that can be captured by registered listeners.
      *
      * @param levelId - Severity level of the log entry (use values from the Level enum)
-     * @param args - Values to log, which can be of any type and will be serialized appropriately
+     * @param args - Values to log, of any type; listeners receive them unchanged
      */
     public Write(levelId: number, ...args: unknown[]): void {
       emit(levelId, this.channel, args);
@@ -155,7 +155,7 @@ export namespace Logging {
    *
    * Use for critical errors that may cause application failure or require immediate attention.
    *
-   * @param args - Values to log, which can be of any type and will be serialized appropriately
+   * @param args - Values to log, of any type; listeners receive them unchanged
    */
   export const Error = MainChannel.Error.bind(MainChannel);
 
@@ -165,7 +165,7 @@ export namespace Logging {
    * Use for important issues that don't prevent the application from functioning
    * but should be addressed.
    *
-   * @param args - Values to log, which can be of any type and will be serialized appropriately
+   * @param args - Values to log, of any type; listeners receive them unchanged
    */
   export const Warn = MainChannel.Warn.bind(MainChannel);
 
@@ -175,7 +175,7 @@ export namespace Logging {
    * Use for general application information and status updates that are useful
    * for understanding the normal operation of the system.
    *
-   * @param args - Values to log, which can be of any type and will be serialized appropriately
+   * @param args - Values to log, of any type; listeners receive them unchanged
    */
   export const Info = MainChannel.Info.bind(MainChannel);
 
@@ -184,7 +184,7 @@ export namespace Logging {
    *
    * Use for detailed information useful for debugging and troubleshooting issues.
    *
-   * @param args - Values to log, which can be of any type and will be serialized appropriately
+   * @param args - Values to log, of any type; listeners receive them unchanged
    */
   export const Debug = MainChannel.Debug.bind(MainChannel);
 
@@ -194,7 +194,7 @@ export namespace Logging {
    * Use for highly detailed tracing information, typically only enabled during
    * intensive debugging sessions.
    *
-   * @param args - Values to log, which can be of any type and will be serialized appropriately
+   * @param args - Values to log, of any type; listeners receive them unchanged
    */
   export const Trace = MainChannel.Trace.bind(MainChannel);
 
@@ -206,7 +206,7 @@ export namespace Logging {
    *
    * @param levelId - Severity level of the log entry (use values from the Level enum)
    * @param channel - Name of the channel to log to, useful for categorizing logs
-   * @param args - Values to log, which can be of any type and will be serialized appropriately
+   * @param args - Values to log, of any type; listeners receive them unchanged
    */
   export function Write(
     levelId: number,
