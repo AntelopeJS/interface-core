@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.5.7
+
+[compare changes](https://github.com/AntelopeJS/interface-core/compare/v0.5.6...v0.5.7)
+
+### 🩹 Fixes
+
+- **proxies:** Repair eight attachment, replay and queue defects ([#155](https://github.com/AntelopeJS/interface-core/pull/155))
+- **proxies:** Log the errors no caller can catch ([#157](https://github.com/AntelopeJS/interface-core/pull/157))
+- **proxies:** Release exactly what a destroyed module registered ([#158](https://github.com/AntelopeJS/interface-core/pull/158))
+- **proxies:** Keep the current provider when its replacement fails to attach ([#159](https://github.com/AntelopeJS/interface-core/pull/159))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#153](https://github.com/AntelopeJS/interface-core/pull/153))
+- **deps:** Update dependency @antelopejs/core to v1.27.1 ([#154](https://github.com/AntelopeJS/interface-core/pull/154))
+
+### ✅ Tests
+
+- Pass under ajs module test, and correct two false texts ([#160](https://github.com/AntelopeJS/interface-core/pull/160))
+- Drop 38 redundant tests and stop test-only changes from building every consumer ([#161](https://github.com/AntelopeJS/interface-core/pull/161))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.5.6
 
 [compare changes](https://github.com/AntelopeJS/interface-core/compare/v0.5.5...v0.5.6)
