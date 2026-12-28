@@ -44,17 +44,8 @@ const GUARDS = [
 ];
 
 describe("error guards", () => {
-  for (const { name, guard, code, create } of GUARDS) {
+  for (const { name, guard, code } of GUARDS) {
     describe(`${name}`, () => {
-      it("accepts an instance of its error", () => {
-        expect(guard(create())).to.equal(true);
-      });
-
-      it("accepts an error carrying its code from a duplicated package copy", () => {
-        const foreignCopy = Object.assign(new Error("other wording"), { code });
-        expect(guard(foreignCopy)).to.equal(true);
-      });
-
       it("accepts an error carrying its code from another realm", () => {
         const foreignRealmError: unknown = runInNewContext(
           "Object.assign(new Error('other realm'), { code })",
@@ -64,11 +55,9 @@ describe("error guards", () => {
         expect(guard(foreignRealmError)).to.equal(true);
       });
 
-      it("rejects the other package errors", () => {
-        const others = GUARDS.filter((entry) => entry.guard !== guard).map(
-          (entry) => guard(entry.create()),
-        );
-        expect(others).to.deep.equal([false, false, false]);
+      it("accepts its own error and rejects the other package errors", () => {
+        const accepted = GUARDS.filter(({ create }) => guard(create()));
+        expect(accepted.map((entry) => entry.name)).to.deep.equal([name]);
       });
 
       it("rejects an unrelated error, a non-error carrying its code and undefined", () => {

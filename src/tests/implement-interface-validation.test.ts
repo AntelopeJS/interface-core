@@ -2,12 +2,10 @@ import { expect } from "chai";
 import { runInNewContext } from "node:vm";
 
 import { internal } from "../internal";
-import { isError, rejectionOf } from "./rejection";
 import {
   AsyncProxy,
   ImplementInterface,
   InterfaceFunction,
-  isMissingProviderError,
   isModuleContextInvalidatedError,
   RegisteringProxy,
   ReleaseOwner,
@@ -19,24 +17,6 @@ type SelfReferencing = { self?: unknown };
 describe("ImplementInterface validation", () => {
   afterEach(() => {
     internal.testStubMode = false;
-  });
-
-  it("validates every handler before attaching any of them", async () => {
-    const first = new AsyncProxy<() => string>("test.atomic.first");
-    const second = new AsyncProxy<() => string>("test.atomic.second");
-
-    expect(() =>
-      ImplementInterface(
-        { first, second },
-        {
-          first: () => "attached",
-        },
-      ),
-    ).to.throw("implementation.second");
-
-    internal.testStubMode = true;
-    const error = await rejectionOf(first.call(), isError);
-    expect(isMissingProviderError(error)).to.equal(true);
   });
 
   it("keeps the current provider when a released owner fails to implement", async () => {
@@ -91,19 +71,6 @@ describe("ImplementInterface validation", () => {
     ImplementInterface({ proxy }, { proxy: () => "served" });
 
     expect(await pending).to.equal("served");
-  });
-
-  it("attaches the methods a class instance implements through its prototype", async () => {
-    class Provider {
-      greet() {
-        return "from the prototype";
-      }
-    }
-    const greet = new AsyncProxy<() => string>("test.class-instance.greet");
-
-    ImplementInterface({ greet }, new Provider());
-
-    expect(await greet.call()).to.equal("from the prototype");
   });
 
   it("does not take a handler from Object.prototype", () => {

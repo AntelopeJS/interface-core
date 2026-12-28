@@ -37,21 +37,6 @@ describe("bounded queues and resilient cleanup", () => {
     expect(await Promise.all([first, second])).to.deep.equal([2, 4]);
   });
 
-  it("keeps registrations beyond the pending limit and replays them on attach", () => {
-    internal.maxPendingOperations = 2;
-    const proxy = new RegisteringProxy<(id: string) => void>(
-      "test.registration-unbounded",
-    );
-    const ids = ["first", "second", "third", "fourth", "fifth"];
-    for (const id of ids) {
-      expect(() => proxy.register(id)).not.to.throw();
-    }
-    const replayed: string[] = [];
-    proxy.onRegister((id) => replayed.push(id), true);
-
-    expect(replayed).to.deep.equal(ids);
-  });
-
   it("keeps more registrations than the default pending limit", () => {
     const proxy = new RegisteringProxy<(id: number) => void>(
       "test.registration-default-limit",

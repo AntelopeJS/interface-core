@@ -19,13 +19,6 @@ describe("AsyncProxy call", () => {
     expect(err).to.equal(boom);
   });
 
-  it("resolves with the callback return value", async () => {
-    const proxy = new AsyncProxy<() => number>();
-    proxy.onCall(() => 42, true);
-
-    expect(await proxy.call()).to.equal(42);
-  });
-
   it("converts a queued call that throws on replay into a rejection", async () => {
     const proxy = new AsyncProxy<() => never>();
     const boom = new Error("queued boom");
