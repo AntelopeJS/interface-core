@@ -11,6 +11,7 @@ import {
   RegisteringProxy,
   RunWithResponsibleModule,
 } from "..";
+import "./without-stub-mode";
 
 function runDetached(
   module: string,

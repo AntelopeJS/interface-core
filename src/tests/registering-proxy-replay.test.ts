@@ -3,6 +3,7 @@ import { expect } from "chai";
 import { RegisteringProxy } from "..";
 import { internal } from "../internal";
 import { Events, RunWithModuleContext } from "../modules";
+import "./without-stub-mode";
 
 describe("RegisteringProxy unregister callback that registers the ID again", () => {
   function attachWithFallback(entries: Map<string, string>) {

@@ -8,6 +8,7 @@ import {
   RegisterDevServer,
   type RuntimeInfo,
 } from "../runtime";
+import "./without-stub-mode";
 
 interface ProxiedFunction {
   proxy: AsyncProxy;

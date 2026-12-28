@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 
 import { RunWithModuleContext } from "../modules";
 import { AsyncProxy, RunWithResponsibleModule } from "..";
+import "./without-stub-mode";
 
 /** Evaluates this package's modules a second time, as a second installed copy would, then restores the shared module cache. */
 async function loadSecondCopy(): Promise<typeof import("..")> {

@@ -2,6 +2,7 @@ import { expect } from "chai";
 
 import { Events, RunWithModuleContext } from "../modules";
 import { AsyncProxy, RegisteringProxy } from "..";
+import "./without-stub-mode";
 
 describe("single-provider proxies", () => {
   it("queues calls until its provider attaches, then replays them", async () => {

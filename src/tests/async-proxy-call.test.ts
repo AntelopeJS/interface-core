@@ -2,6 +2,7 @@ import { expect } from "chai";
 
 import { AsyncProxy } from "..";
 import { isError, rejectionOf } from "./rejection";
+import "./without-stub-mode";
 
 describe("AsyncProxy call", () => {
   it("rejects instead of throwing synchronously when the callback throws", async () => {
