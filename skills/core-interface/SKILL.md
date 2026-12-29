@@ -96,6 +96,7 @@ OnUserCreated.register((userId) => Logging.Info("created", userId));
 For a `RegisteringProxy` field, the implementation entry is an object:
 `{ register: (id, ...args) => void, unregister: (id) => void }`. `EventProxy` fields are never
 implemented; providers `emit` on them, consumers `register`/`unregister` handlers.
+`emitTo(accepts, ...args)` emits only to handlers whose registration context `accepts` takes.
 
 The declaration is any object (`T extends object`), so a declaration typed by a TypeScript
 `interface`, which has no index signature, is accepted. `InterfaceToImpl<T>`, exported from

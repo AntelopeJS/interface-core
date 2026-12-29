@@ -1,6 +1,6 @@
 import { expect } from "chai";
 
-import { Events, RunWithModuleContext } from "../modules";
+import { Events, GetModuleContext, RunWithModuleContext } from "../modules";
 import { internal, type RuntimeErrorDetails } from "../internal";
 import { rejectionOf } from "./rejection";
 import {
@@ -148,5 +148,87 @@ describe("the cleanups the runtime keeps for attachments", () => {
       pages.detach();
       expect(trackedCleanups()).to.deep.equal([0, 0]);
     });
+  });
+});
+
+describe("emitting to some handlers only", () => {
+  let originalReporter: typeof internal.runtimeErrorReporter;
+
+  beforeEach(() => {
+    originalReporter = internal.runtimeErrorReporter;
+  });
+
+  afterEach(() => {
+    internal.runtimeErrorReporter = originalReporter;
+  });
+
+  it("calls only the handlers whose registration context is accepted", () => {
+    const event = new EventProxy<(value: number) => void>("test.emit-to");
+    const calls: string[] = [];
+    const seen: (string | undefined)[] = [];
+    RunWithModuleContext({ module: "kept", owner: "kept#emit-to" }, () =>
+      event.register((value) => calls.push(`kept ${value}`)),
+    );
+    RunWithModuleContext({ module: "skipped", owner: "skipped#emit-to" }, () =>
+      event.register(() => calls.push("skipped")),
+    );
+    event.register((value) => calls.push(`outside ${value}`));
+
+    RunWithModuleContext({ module: "emitter", owner: "emitter#emit-to" }, () =>
+      event.emitTo((context) => {
+        seen.push(context?.owner);
+        return context?.module !== "skipped";
+      }, 7),
+    );
+
+    expect(seen).to.deep.equal(["kept#emit-to", "skipped#emit-to", undefined]);
+    expect(calls).to.deep.equal(["kept 7", "outside 7"]);
+  });
+
+  it("calls a shared handler in the context of an accepted owner", () => {
+    const event = new EventProxy<() => void>("test.emit-to-shared");
+    const calls: (string | undefined)[] = [];
+    const handler = () => calls.push(GetModuleContext()?.module);
+    for (const module of ["first", "second"]) {
+      RunWithModuleContext({ module, owner: `${module}#shared` }, () =>
+        event.register(handler),
+      );
+    }
+
+    event.emitTo((context) => context?.module === "second");
+
+    expect(calls).to.deep.equal(["second"]);
+  });
+
+  it("reaches later handlers when a handler or accepts throws", () => {
+    const event = new EventProxy<() => void>("test.emit-to-errors");
+    const calls: string[] = [];
+    const reported: string[] = [];
+    internal.runtimeErrorReporter = (error, details) => {
+      reported.push(`${details.module}: ${String(error)}`);
+    };
+    for (const module of ["unreadable", "failing", "last"]) {
+      RunWithModuleContext({ module, owner: `${module}#errors` }, () =>
+        event.register(() => {
+          calls.push(module);
+          if (module === "failing") {
+            throw new Error("handler failed");
+          }
+        }),
+      );
+    }
+
+    event.emitTo((context) => {
+      if (context?.module === "unreadable") {
+        throw new Error("accepts failed");
+      }
+      return true;
+    });
+
+    expect(calls).to.deep.equal(["failing", "last"]);
+    expect(reported).to.deep.equal([
+      "unreadable: Error: accepts failed",
+      "failing: Error: handler failed",
+    ]);
   });
 });
