@@ -1,10 +1,11 @@
 import "reflect-metadata";
 
 import type { ConfigVarProvider } from "./config";
-import type { Class, DecoratorTarget } from "./decorators";
+import type { Class, DecoratorTarget, Func } from "./decorators";
 import { type InterfaceConnection, internal } from "./internal";
 import {
   type AsyncProxy,
+  type AttachmentLease,
   type EventProxy,
   GetResponsibleModule,
   IsInterfaceProxy,
@@ -82,8 +83,6 @@ export function GetMetadata<T extends Record<string, any>>(
   return data;
 }
 
-type Func<A extends any[] = any[], R = any> = (...args: A) => R;
-
 type RID<T> = T extends (id: infer P, ...args: any[]) => void ? P : never;
 
 type InterfaceImplType<T> =
@@ -110,55 +109,20 @@ export type InterfaceToImpl<T> = T extends infer P
     }
   : never;
 
-interface AttachmentPlan {
-  /** Attaches the handlers, and adds what undoes it to `rollbacks` as it goes. */
-  attach(rollbacks: Array<() => void>): void;
+interface AttachableProxy {
+  detach(lease?: AttachmentLease): void;
+  holdProvider?(): () => void;
 }
 
-function assertProxyMethod(
-  value: Unparsed,
-  name: string,
-): asserts value is Func {
-  if (typeof value !== "function") {
-    throw new TypeError(`Interface proxy has no ${name} method.`);
-  }
+interface AsyncProxyTarget extends AttachableProxy {
+  onCall(callback: Func): AttachmentLease;
 }
 
-/** False for a proxy built by an older copy of this package. */
-function canHoldProvider(
-  proxy: UnparsedRecord,
-): proxy is UnparsedRecord & { holdProvider(): () => void } {
-  return typeof proxy.holdProvider === "function";
+interface RegisteringProxyTarget extends AttachableProxy {
+  onHandlers(register: Func, unregister: Func): AttachmentLease;
 }
 
-function leasedPlan(
-  proxy: UnparsedRecord,
-  name: "onCall" | "onHandlers",
-  receiver: UnparsedRecord,
-  handlers: Func[],
-): AttachmentPlan {
-  const callbacks = handlers.map((handler) =>
-    Function.prototype.bind.call<Func, [UnparsedRecord], Func>(
-      handler,
-      receiver,
-    ),
-  );
-  return {
-    attach: (rollbacks) => {
-      if (canHoldProvider(proxy)) {
-        rollbacks.push(proxy.holdProvider());
-      }
-      const attach = name === "onCall" ? proxy.onCall : proxy.onHandlers;
-      assertProxyMethod(attach, name);
-      const lease: unknown = attach.call(proxy, ...callbacks);
-      rollbacks.push(() => {
-        const detach = proxy.detach;
-        assertProxyMethod(detach, "detach");
-        detach.call(proxy, lease);
-      });
-    },
-  };
-}
+type AttachmentPlan = (rollbacks: Array<() => void>) => void;
 
 type Unparsed = Parameters<ConfigVarProvider>[0];
 
@@ -168,30 +132,32 @@ function isRecord(value: Unparsed): value is UnparsedRecord {
   return typeof value === "object" && value !== null;
 }
 
-function assertAcyclic(declaration: UnparsedRecord) {
-  const visited = new WeakSet<object>();
-  const active = new WeakSet<object>();
+function isAsyncProxy(value: Unparsed): value is AsyncProxyTarget {
+  return IsInterfaceProxy(value, "async");
+}
 
-  const visit = (current: Unparsed, path: string) => {
-    if (
-      !isRecord(current) ||
-      visited.has(current) ||
-      IsInterfaceProxy(current)
-    ) {
-      return;
+function isRegisteringProxy(value: Unparsed): value is RegisteringProxyTarget {
+  return IsInterfaceProxy(value, "registering");
+}
+
+function bindHandler(handler: Func, receiver: UnparsedRecord): Func {
+  return Function.prototype.bind.call<Func, [UnparsedRecord], Func>(
+    handler,
+    receiver,
+  );
+}
+
+function attachLeased(
+  proxy: AttachableProxy,
+  attach: () => AttachmentLease,
+): AttachmentPlan {
+  return (rollbacks) => {
+    if (proxy.holdProvider) {
+      rollbacks.push(proxy.holdProvider());
     }
-    if (active.has(current)) {
-      throw new TypeError(`declaration contains a cycle at ${path}.`);
-    }
-    active.add(current);
-    for (const [key, child] of Object.entries(current)) {
-      visit(child, `${path}.${key}`);
-    }
-    active.delete(current);
-    visited.add(current);
+    const lease = attach();
+    rollbacks.push(() => proxy.detach(lease));
   };
-
-  visit(declaration, "declaration");
 }
 
 function carriesProxy(value: Unparsed): value is Func & { proxy: unknown } {
@@ -210,17 +176,12 @@ function planProxyAttachment(
   receiver: UnparsedRecord,
   path: string,
 ): AttachmentPlan | undefined {
-  if (IsInterfaceProxy(proxy, "event")) {
-    return;
-  }
-  if (!isRecord(proxy)) {
-    return;
-  }
-  if (IsInterfaceProxy(proxy, "async")) {
+  if (isAsyncProxy(proxy)) {
     assertFunction(implementation, path);
-    return leasedPlan(proxy, "onCall", receiver, [implementation]);
+    const callback = bindHandler(implementation, receiver);
+    return attachLeased(proxy, () => proxy.onCall(callback));
   }
-  if (!IsInterfaceProxy(proxy, "registering")) {
+  if (!isRegisteringProxy(proxy)) {
     return;
   }
   if (!isRecord(implementation)) {
@@ -230,10 +191,11 @@ function planProxyAttachment(
   assertFunction(register, `${path}.register`);
   const unregister = implementation.unregister;
   assertFunction(unregister, `${path}.unregister`);
-  return leasedPlan(proxy, "onHandlers", implementation, [
-    register,
-    unregister,
-  ]);
+  const boundRegister = bindHandler(register, implementation);
+  const boundUnregister = bindHandler(unregister, implementation);
+  return attachLeased(proxy, () =>
+    proxy.onHandlers(boundRegister, boundUnregister),
+  );
 }
 
 /**
@@ -255,7 +217,9 @@ function createAttachmentPlan(
   declaration: UnparsedRecord,
   implementation: UnparsedRecord,
   path = "implementation",
+  ancestors = new Set<object>(),
 ): AttachmentPlan[] {
+  ancestors.add(declaration);
   const plans: AttachmentPlan[] = [];
   for (const [key, declared] of Object.entries(declaration)) {
     const implemented = implementedAt(implementation, key);
@@ -271,16 +235,23 @@ function createAttachmentPlan(
       continue;
     }
     if (isRecord(declared) && !IsInterfaceProxy(declared)) {
+      if (ancestors.has(declared)) {
+        throw new TypeError(
+          `declaration contains a cycle at ${path.replace(/^implementation/, "declaration")}.${key}.`,
+        );
+      }
       const nestedImplementation = isRecord(implemented) ? implemented : {};
       plans.push(
         ...createAttachmentPlan(
           declared,
           nestedImplementation,
           `${path}.${key}`,
+          ancestors,
         ),
       );
     }
   }
+  ancestors.delete(declaration);
   return plans;
 }
 
@@ -290,12 +261,11 @@ function attachImplementation(declaration: Unparsed, implementation: Unparsed) {
       "Interface declaration and implementation must be objects.",
     );
   }
-  assertAcyclic(declaration);
   const plans = createAttachmentPlan(declaration, implementation);
   const rollbacks: Array<() => void> = [];
   try {
     for (const plan of plans) {
-      plan.attach(rollbacks);
+      plan(rollbacks);
     }
   } catch (error) {
     for (const rollback of rollbacks.reverse()) {
@@ -365,9 +335,8 @@ export function ImplementInterface<
       return { declaration: decl, implementation: impl };
     });
   }
-  const decl = declaration;
-  attachImplementation(decl, implementation);
-  return { declaration: decl, implementation };
+  attachImplementation(declaration, implementation);
+  return { declaration, implementation };
 }
 
 /**
@@ -401,11 +370,7 @@ export function GetInterfaceInstance(
   interfaceID: string,
   connectionID: string,
 ): InterfaceConnection | undefined {
-  const module = GetResponsibleModule();
-  if (!module || !Object.hasOwn(internal.interfaceConnections, module)) return;
-  const connections = internal.interfaceConnections[module];
-  if (!Object.hasOwn(connections, interfaceID)) return;
-  return connections[interfaceID].find(
+  return GetInterfaceInstances(interfaceID).find(
     (connection) => connection.id === connectionID,
   );
 }

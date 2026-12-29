@@ -30,8 +30,7 @@ describe("bounded queues and resilient cleanup", () => {
     const first = proxy.call(1);
     const second = proxy.call(2);
 
-    const error = await rejectionOf(proxy.call(3), isProviderQueueFullError);
-    expect(isProviderQueueFullError(error)).to.equal(true);
+    await rejectionOf(proxy.call(3), isProviderQueueFullError);
     proxy.onCall((value) => value * 2, true);
 
     expect(await Promise.all([first, second])).to.deep.equal([2, 4]);

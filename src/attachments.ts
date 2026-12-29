@@ -2,7 +2,6 @@ import {
   type ActiveModuleExecutionContext,
   captureModuleContext,
   enterModuleContext,
-  getModuleContext,
   internal,
   type InterfaceRuntime,
   isModuleContextActive,
@@ -27,8 +26,7 @@ export interface Attachment<T> extends AttachmentLease {
 }
 
 export function getAttachmentOwner(): string {
-  const context = getModuleContext();
-  return context?.owner ?? context?.module ?? DEFAULT_OWNER;
+  return captureModuleContext()?.owner ?? DEFAULT_OWNER;
 }
 
 export function createLease(owner: string): AttachmentLease {

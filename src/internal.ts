@@ -247,10 +247,6 @@ export function enterModuleContext<T>(
     : callback();
 }
 
-export function peekModuleContext(): ModuleExecutionContext | undefined {
-  return internal.executionContext.getStore();
-}
-
 export function getModuleContext(): ModuleExecutionContext | undefined {
   return captureModuleContext();
 }

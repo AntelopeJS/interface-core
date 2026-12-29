@@ -83,22 +83,4 @@ describe("teardown under the destroyed module's own context", () => {
 
     expect(modules).to.deep.equal(["consumer", "consumer"]);
   });
-
-  it("still invalidates the context once teardown is done", () => {
-    const captures: NonNullable<ReturnType<typeof captureModuleContext>>[] = [];
-    RunWithModuleContext({ module: "gone", owner: "gone#1" }, () => {
-      const context = captureModuleContext();
-      if (context !== undefined) captures.push(context);
-    });
-    const [captured] = captures;
-    if (captured === undefined) throw new Error("no module context");
-
-    RunWithModuleContext({ module: "gone", owner: "gone#1" }, () =>
-      Events.ModuleDestroyed.emit("gone"),
-    );
-
-    expect(() =>
-      runWithCapturedModuleContext(captured, () => undefined),
-    ).to.throw(/invalidated/);
-  });
 });

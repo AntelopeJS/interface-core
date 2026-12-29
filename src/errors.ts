@@ -71,21 +71,6 @@ export class ModuleContextInvalidatedError extends Error {
 }
 
 /**
- * Whether the value is an error, including one built in another realm.
- *
- * `instanceof Error` is realm-bound: an error crossing a vm context, worker or
- * iframe boundary carries a different `Error.prototype` and fails it. The brand
- * check holds across realms while still rejecting plain objects; `instanceof`
- * covers the reverse case of an object created from `Error.prototype`.
- */
-function isError(value: unknown): value is NodeJS.ErrnoException {
-  return (
-    Object.prototype.toString.call(value) === "[object Error]" ||
-    value instanceof Error
-  );
-}
-
-/**
  * Type guard for {@link MissingProviderError}.
  *
  * Checks the stable `code` property instead of `instanceof`, so detection
@@ -94,7 +79,11 @@ function isError(value: unknown): value is NodeJS.ErrnoException {
 export function isMissingProviderError(
   error: unknown,
 ): error is MissingProviderError {
-  return isError(error) && error.code === MISSING_PROVIDER_CODE;
+  return (
+    Error.isError(error) &&
+    "code" in error &&
+    error.code === MISSING_PROVIDER_CODE
+  );
 }
 
 /**
@@ -106,7 +95,11 @@ export function isMissingProviderError(
 export function isAmbiguousProviderError(
   error: unknown,
 ): error is AmbiguousProviderError {
-  return isError(error) && error.code === AMBIGUOUS_PROVIDER_CODE;
+  return (
+    Error.isError(error) &&
+    "code" in error &&
+    error.code === AMBIGUOUS_PROVIDER_CODE
+  );
 }
 
 /**
@@ -118,7 +111,11 @@ export function isAmbiguousProviderError(
 export function isProviderQueueFullError(
   error: unknown,
 ): error is ProviderQueueFullError {
-  return isError(error) && error.code === PROVIDER_QUEUE_FULL_CODE;
+  return (
+    Error.isError(error) &&
+    "code" in error &&
+    error.code === PROVIDER_QUEUE_FULL_CODE
+  );
 }
 
 /**
@@ -130,5 +127,9 @@ export function isProviderQueueFullError(
 export function isModuleContextInvalidatedError(
   error: unknown,
 ): error is ModuleContextInvalidatedError {
-  return isError(error) && error.code === MODULE_CONTEXT_INVALIDATED_CODE;
+  return (
+    Error.isError(error) &&
+    "code" in error &&
+    error.code === MODULE_CONTEXT_INVALIDATED_CODE
+  );
 }

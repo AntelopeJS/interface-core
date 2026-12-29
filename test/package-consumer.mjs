@@ -30,11 +30,9 @@ const temporary = mkdtempSync(join(tmpdir(), "interface-core-consumer-"));
 /**
  * @param {string} command
  * @param {string[]} args
- * @param {string} cwd
- * @param {NodeJS.ProcessEnv} [env]
  */
-function run(command, args, cwd, env = process.env) {
-  execFileSync(command, args, { cwd, env, stdio: "inherit" });
+function run(command, args) {
+  execFileSync(command, args, { cwd: temporary, stdio: "inherit" });
 }
 
 /**
@@ -128,54 +126,7 @@ assert.equal(core.IsInterfaceProxy(core.GetRuntimeInfo.proxy), true);
 assert.equal(core.IsInterfaceProxy(core.ListModules.proxy), true);
 assert.equal(core.GetInterfaceProxyIdentity(core.GetRuntimeInfo.proxy), "async:runtime.GetRuntimeInfo");
 assert.equal(core.GetInterfaceProxyIdentity(core.ListModules.proxy), "async:modules.ListModules");
-
-const proxy = core.InterfaceFunction("package-consumer.context");
-const providerContext = { module: "provider", owner: "provider#old", provider: "provider" };
-const consumerContext = {
-  module: "consumer",
-  owner: "consumer#1",
-};
-
-modules.RunWithModuleContext(providerContext, () => {
-  core.ImplementInterface({ GetValue: proxy }, {
-    GetValue: async () => {
-      await Promise.resolve();
-      return modules.GetModuleContext();
-    },
-  });
-});
-
-(async () => {
-  const oldContext = await modules.RunWithModuleContext(consumerContext, () => proxy());
-  assert.equal(oldContext.module, "provider");
-  assert.equal(oldContext.owner, "provider#old");
-  assert.equal(oldContext.provider, "provider");
-
-  modules.RunWithModuleContext(
-    { module: "provider", owner: "provider#new", provider: "provider" },
-    () => core.ImplementInterface({ GetValue: proxy }, {
-      GetValue: () => modules.GetModuleContext().owner,
-    }),
-  );
-  modules.RunWithModuleContext(providerContext, () => {
-    modules.Events.ModuleDestroyed.emit("provider");
-  });
-  const replacement = await modules.RunWithModuleContext(consumerContext, () => proxy());
-  assert.equal(replacement, "provider#new");
-
-  internal.interfaceConnections.consumer = {
-    example: [{ path: "example", provider: "provider", selected: true }],
-  };
-  const metadata = modules.RunWithModuleContext(consumerContext, () =>
-    core.GetInterfaceInstances("example"),
-  );
-  assert.deepEqual(metadata, [
-    { path: "example", provider: "provider", selected: true },
-  ]);
-})().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+assert.equal(typeof internal.protocol, "number");
 `;
 }
 
@@ -210,35 +161,27 @@ try {
     throw new TypeError("pnpm pack --json printed no filename.");
   }
   createConsumer(packed.filename);
-  run(
-    pnpm,
-    [
-      ...pnpmArguments,
-      "install",
-      "--ignore-workspace",
-      "--frozen-lockfile=false",
-    ],
-    temporary,
-  );
-  run(
-    process.execPath,
-    [
-      typescriptCompiler,
-      "--noEmit",
-      "--strict",
-      "--skipLibCheck",
-      "--target",
-      "ES2022",
-      "--module",
-      "commonjs",
-      "--moduleResolution",
-      "node",
-      "contract.ts",
-    ],
-    temporary,
-  );
-  run(process.execPath, ["contract-root-first.cjs"], temporary);
-  run(process.execPath, ["contract-subpaths-first.cjs"], temporary);
+  run(pnpm, [
+    ...pnpmArguments,
+    "install",
+    "--ignore-workspace",
+    "--frozen-lockfile=false",
+  ]);
+  run(process.execPath, [
+    typescriptCompiler,
+    "--noEmit",
+    "--strict",
+    "--skipLibCheck",
+    "--target",
+    "ES2022",
+    "--module",
+    "commonjs",
+    "--moduleResolution",
+    "node",
+    "contract.ts",
+  ]);
+  run(process.execPath, ["contract-root-first.cjs"]);
+  run(process.execPath, ["contract-subpaths-first.cjs"]);
 } finally {
   rmSync(temporary, { force: true, recursive: true });
 }

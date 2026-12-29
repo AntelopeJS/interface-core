@@ -1,6 +1,7 @@
-import { assert, expect } from "chai";
+import { expect } from "chai";
 
 import { internal } from "../internal";
+import { rejectionOf } from "./rejection";
 import { AsyncProxy, isMissingProviderError, RegisteringProxy } from "..";
 
 describe("test stub mode", () => {
@@ -13,14 +14,8 @@ describe("test stub mode", () => {
       internal.testStubMode = true;
       const proxy = new AsyncProxy();
 
-      let thrown: unknown;
-      try {
-        await proxy.call();
-      } catch (error) {
-        thrown = error;
-      }
+      const thrown = await rejectionOf(proxy.call(), isMissingProviderError);
 
-      assert(isMissingProviderError(thrown));
       expect(thrown.message).to.include("without implementation");
     });
   });
@@ -30,14 +25,9 @@ describe("test stub mode", () => {
       internal.testStubMode = true;
       const proxy = new RegisteringProxy<(id: string) => void>();
 
-      let thrown: unknown;
-      try {
-        proxy.register("id1");
-      } catch (error) {
-        thrown = error;
-      }
-
-      assert(isMissingProviderError(thrown));
+      expect(() => proxy.register("id1"))
+        .to.throw()
+        .that.satisfies(isMissingProviderError);
     });
   });
 });
