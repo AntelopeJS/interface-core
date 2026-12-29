@@ -13,7 +13,6 @@ import {
   internal,
   invalidateModuleContext,
   type ModuleExecutionContext,
-  peekModuleContext,
   type RuntimeCleanup,
   runWithModuleContext,
 } from "./internal";
@@ -117,28 +116,25 @@ export namespace Events {
   );
 }
 
-function runCleanup(
-  cleanup: RuntimeCleanup | { detach(): void },
-  module: string,
-  operation: string,
-) {
+function detachProvider(cleanup: RuntimeCleanup | { detach(): void }) {
+  if ("cleanup" in cleanup) {
+    cleanup.cleanup();
+  } else {
+    cleanup.detach();
+  }
+}
+
+function runCleanup(step: () => void, module: string, operation: string) {
   try {
-    if ("cleanup" in cleanup) {
-      cleanup.cleanup();
-    } else {
-      cleanup.detach();
-    }
+    step();
   } catch (error) {
     handleRuntimeError(error, { operation, module });
   }
 }
 
 function getDestroyedOwner(module: string): string {
-  const context = peekModuleContext();
-  if (context?.module !== module) {
-    return module;
-  }
-  return context.owner ?? module;
+  const context = internal.executionContext.getStore();
+  return context?.module === module ? context.owner : module;
 }
 
 /**
@@ -147,11 +143,15 @@ function getDestroyedOwner(module: string): string {
  */
 function releaseOwnerRegistrations(module: string, owner: string) {
   for (const cleanup of internal.knownAsync.get(owner) ?? []) {
-    runCleanup(cleanup, module, "detach-async-provider");
+    runCleanup(() => detachProvider(cleanup), module, "detach-async-provider");
   }
   internal.knownAsync.delete(owner);
   for (const cleanup of internal.knownRegisters.get(owner) ?? []) {
-    runCleanup(cleanup, module, "detach-registering-provider");
+    runCleanup(
+      () => detachProvider(cleanup),
+      module,
+      "detach-registering-provider",
+    );
   }
   internal.knownRegisters.delete(owner);
   const released = new Set<object>();
@@ -160,21 +160,14 @@ function releaseOwnerRegistrations(module: string, owner: string) {
       continue;
     }
     released.add(proxy);
-    try {
-      proxy.unregisterOwner(owner);
-    } catch (error) {
-      handleRuntimeError(error, { operation: "unregister-module", module });
-    }
+    runCleanup(() => proxy.unregisterOwner(owner), module, "unregister-module");
   }
   for (const proxy of internal.knownEvents) {
-    try {
-      proxy.unregisterOwner(owner);
-    } catch (error) {
-      handleRuntimeError(error, {
-        operation: "unregister-event-module",
-        module,
-      });
-    }
+    runCleanup(
+      () => proxy.unregisterOwner(owner),
+      module,
+      "unregister-event-module",
+    );
   }
 }
 

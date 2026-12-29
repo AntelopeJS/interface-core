@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "esnext",
     "module": "commonjs",
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "ESNext.Error"],
     "types": ["node", "mocha"],
     "esModuleInterop": true,
     "strict": true,

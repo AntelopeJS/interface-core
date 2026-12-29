@@ -46,13 +46,19 @@ const GUARDS = [
 describe("error guards", () => {
   for (const { name, guard, code } of GUARDS) {
     describe(`${name}`, () => {
-      it("accepts an error carrying its code from another realm", () => {
+      it("accepts an error and error subclass carrying its code from another realm", () => {
         const foreignRealmError: unknown = runInNewContext(
           "Object.assign(new Error('other realm'), { code })",
           { code },
         );
+        const foreignRealmSubclass: unknown = runInNewContext(
+          "class CopyError extends Error { constructor() { super('copy'); this.code = code; } } new CopyError()",
+          { code },
+        );
         expect(foreignRealmError instanceof Error).to.equal(false);
+        expect(foreignRealmSubclass instanceof Error).to.equal(false);
         expect(guard(foreignRealmError)).to.equal(true);
+        expect(guard(foreignRealmSubclass)).to.equal(true);
       });
 
       it("accepts its own error and rejects the other package errors", () => {
@@ -60,10 +66,12 @@ describe("error guards", () => {
         expect(accepted.map((entry) => entry.name)).to.deep.equal([name]);
       });
 
-      it("rejects an unrelated error, a non-error carrying its code and undefined", () => {
+      it("rejects an unrelated error, a non-error carrying its code, null and primitives", () => {
         expect(
-          [new Error("boom"), { code }, undefined].map((value) => guard(value)),
-        ).to.deep.equal([false, false, false]);
+          [new Error("boom"), { code }, null, undefined, code].map((value) =>
+            guard(value),
+          ),
+        ).to.deep.equal([false, false, false, false, false]);
       });
     });
   }

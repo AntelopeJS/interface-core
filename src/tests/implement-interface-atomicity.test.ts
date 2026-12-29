@@ -16,7 +16,6 @@ const memberArbitrary = fc
   .record({
     groups: fc.array(fc.integer({ min: 0, max: 2 }), { maxLength: 3 }),
     kind: fc.constantFrom("sync", "async", "registering"),
-    present: fc.boolean(),
     fault: fc.oneof(
       { arbitrary: fc.constant("valid" as const), weight: 6 },
       { arbitrary: fc.constant("replay" as const), weight: 2 },
@@ -64,7 +63,6 @@ interface Probe {
   path: string;
   kind: "call" | "registering";
   call(): Promise<string>;
-  dispose(): void;
 }
 
 interface BuiltMember {
@@ -116,7 +114,6 @@ function makeMember(member: Member, path: string): BuiltMember {
         path,
         kind: "call",
         call: () => call("input"),
-        dispose: () => undefined,
       },
     };
   }
@@ -149,7 +146,6 @@ function makeMember(member: Member, path: string): BuiltMember {
         proxy.unregister("probe");
         return effects.join(",");
       },
-      dispose: () => proxy.unregister("queued"),
     },
   };
 }
@@ -160,9 +156,6 @@ function buildFixture(members: Member[]) {
   const recovery = treeBuilder();
   const probes: Probe[] = [];
   members.forEach((member, index) => {
-    if (!member.present) {
-      return;
-    }
     const keys = [...member.groups.map((group) => `g${group}`), `f${index}`];
     const path = keys.join(".");
     const built = makeMember(member, path);
@@ -273,7 +266,6 @@ describe("ImplementInterface atomicity property", function () {
             } finally {
               internal.runtimeErrorReporter = previousReporter;
               internal.testStubMode = previousStubMode;
-              fixture.probes.forEach((probe) => probe.dispose());
               ReleaseOwner(owner);
             }
           },

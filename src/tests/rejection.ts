@@ -11,10 +11,7 @@ export async function rejectionOf<E>(
   isExpected: (reason: unknown) => reason is E,
 ): Promise<E> {
   const [settled] = await Promise.allSettled([promise]);
-  if (settled.status === "fulfilled") {
-    expect.fail(`expected a rejection accepted by ${isExpected.name}`);
-  }
-  if (isExpected(settled.reason)) {
+  if (settled.status === "rejected" && isExpected(settled.reason)) {
     return settled.reason;
   }
   return expect.fail(`expected a rejection accepted by ${isExpected.name}`);

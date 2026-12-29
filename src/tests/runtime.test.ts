@@ -1,7 +1,7 @@
 import { expect } from "chai";
 
 import * as runtime from "../runtime";
-import { type AsyncProxy, ImplementInterface, IsInterfaceProxy } from "..";
+import { ImplementInterface, ReleaseOwner, RunWithModuleContext } from "..";
 import {
   type DevServerEndpoint,
   GetRuntimeInfo,
@@ -9,29 +9,11 @@ import {
   type RuntimeInfo,
 } from "../runtime";
 
-interface ProxiedFunction {
-  proxy: AsyncProxy;
-}
-
-type RuntimeFunction = typeof GetRuntimeInfo | typeof RegisterDevServer;
-
-function hasProxy(
-  func: RuntimeFunction,
-): func is RuntimeFunction & ProxiedFunction {
-  return "proxy" in func && IsInterfaceProxy(func.proxy, "async");
-}
-
-function resetProxy(func: RuntimeFunction) {
-  if (!hasProxy(func)) {
-    throw new TypeError("Interface function carries no proxy.");
-  }
-  func.proxy.detach();
-}
+const OWNER = "test.runtime";
 
 describe("runtime interface", () => {
   afterEach(() => {
-    resetProxy(GetRuntimeInfo);
-    resetProxy(RegisterDevServer);
+    ReleaseOwner(OWNER);
   });
 
   it("resolves GetRuntimeInfo with the implementation result", async () => {
@@ -40,26 +22,30 @@ describe("runtime interface", () => {
       projectPath: "/tmp/project",
       env: "default",
     };
-    ImplementInterface(runtime, {
-      GetRuntimeInfo: () => info,
-      RegisterDevServer: () => undefined,
-    });
+    RunWithModuleContext({ module: OWNER }, () =>
+      ImplementInterface(runtime, {
+        GetRuntimeInfo: () => info,
+        RegisterDevServer: () => undefined,
+      }),
+    );
 
     expect(await GetRuntimeInfo()).to.deep.equal(info);
   });
 
   it("passes name and endpoints to the RegisterDevServer implementation", async () => {
     const received: Array<[string, DevServerEndpoint[]]> = [];
-    ImplementInterface(runtime, {
-      GetRuntimeInfo: () => ({
-        dev: false,
-        projectPath: "/tmp/project",
-        env: "test",
+    RunWithModuleContext({ module: OWNER }, () =>
+      ImplementInterface(runtime, {
+        GetRuntimeInfo: () => ({
+          dev: false,
+          projectPath: "/tmp/project",
+          env: "test",
+        }),
+        RegisterDevServer: (name, endpoints) => {
+          received.push([name, endpoints]);
+        },
       }),
-      RegisterDevServer: (name, endpoints) => {
-        received.push([name, endpoints]);
-      },
-    });
+    );
 
     const endpoints: DevServerEndpoint[] = [
       { protocol: "http", host: "localhost", port: 5011 },

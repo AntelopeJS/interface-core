@@ -41,14 +41,6 @@ function attachRegistry(
   );
 }
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 describe("call chain: a module serving a call owns what it registers", () => {
   it("keeps a registration made by B's provider when A is destroyed, and drops it with B", async () => {
     const b = new AsyncProxy<() => void>();
@@ -143,6 +135,22 @@ describe("call chain: a queue filled by a destroyed module", () => {
 });
 
 describe("call chain: context at each crossing", () => {
+  it("preserves extra context fields across RunWithModuleContext", () => {
+    const providerRoutes = { "async:test.route": "provider" };
+    const seen = RunWithModuleContext(
+      {
+        module: "provider",
+        owner: "provider#extra",
+        provider: "provider",
+        providerRoutes,
+      },
+      () => GetModuleContext(),
+    );
+
+    expect(seen?.provider).to.equal("provider");
+    expect(seen?.providerRoutes).to.equal(providerRoutes);
+  });
+
   it("runs a provider callback in the provider's context, across an await", async () => {
     const proxy = new AsyncProxy<() => Promise<unknown[]>>();
     inModule("b", "b#6", () =>
@@ -384,28 +392,24 @@ describe("call chain: fence on a destroyed generation", () => {
   it("rejects a call made from a destroyed generation without throwing", async () => {
     const proxy = new AsyncProxy<() => string>();
     inModule("b", "b#11", () => proxy.onCall(() => "served"));
-    const gate = deferred();
     const outcome = inModule("a", "a#14", async () => {
-      await gate.promise;
+      await Promise.resolve();
       return rejectionOf(proxy.call(), isModuleContextInvalidatedError);
     });
 
     destroy("a", "a#14");
-    gate.resolve();
 
     expect(isModuleContextInvalidatedError(await outcome)).to.equal(true);
   });
 
   it("throws on a register made from a destroyed generation", async () => {
     const proxy = new RegisteringProxy<Register>();
-    const gate = deferred();
     const outcome = inModule("a", "a#15", async () => {
-      await gate.promise;
+      await Promise.resolve();
       proxy.register("late");
     });
 
     destroy("a", "a#15");
-    gate.resolve();
 
     expect(
       isModuleContextInvalidatedError(

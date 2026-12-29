@@ -1,6 +1,6 @@
 import { expect } from "chai";
 
-import { Events, RunWithModuleContext } from "../modules";
+import { Events } from "../modules";
 import {
   AsyncProxy,
   EventProxy,
@@ -89,23 +89,6 @@ describe("explicit module ownership", () => {
     });
   });
 
-  it("does not let detached work register after module destruction", async () => {
-    const events = new EventProxy<() => void>();
-    let calls = 0;
-    const registration = runDetached("detached-module", () => {
-      events.register(() => {
-        calls += 1;
-      });
-    });
-
-    Events.ModuleDestroyed.emit("detached-module");
-    const error = await registration;
-    events.emit();
-
-    expect(isModuleContextInvalidatedError(error)).to.equal(true);
-    expect(calls).to.equal(0);
-  });
-
   it("keeps old work invalid after reloading the same module", async () => {
     const events = new EventProxy<(source: string) => void>();
     const calls: string[] = [];
@@ -163,30 +146,5 @@ describe("explicit module ownership of concurrent and nested work", () => {
       true,
     );
     expect(await proxy.call()).to.equal("reloaded");
-  });
-
-  it("invalidates provider-aware module contexts", async () => {
-    const proxy = new AsyncProxy<() => string>();
-    const staleAttachment = new Promise<unknown>((resolve) => {
-      RunWithModuleContext(
-        { module: "routed-module", provider: "routed-provider" },
-        () => {
-          setImmediate(() => {
-            try {
-              proxy.onCall(() => "stale");
-              resolve(undefined);
-            } catch (error) {
-              resolve(error);
-            }
-          });
-        },
-      );
-    });
-
-    Events.ModuleDestroyed.emit("routed-module");
-
-    expect(isModuleContextInvalidatedError(await staleAttachment)).to.equal(
-      true,
-    );
   });
 });

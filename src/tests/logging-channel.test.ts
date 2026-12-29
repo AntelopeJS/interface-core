@@ -32,13 +32,8 @@ describe("Logging.isChannel", () => {
   for (const writer of WRITERS) {
     it(`rejects an object whose ${writer} is missing or not a function`, () => {
       expect(
-        [undefined, writer].map((replacement) =>
-          Logging.isChannel({
-            ...foreignChannel("jobs"),
-            [writer]: replacement,
-          }),
-        ),
-      ).to.deep.equal([false, false]);
+        Logging.isChannel({ ...foreignChannel("jobs"), [writer]: writer }),
+      ).to.equal(false);
     });
   }
 

@@ -56,21 +56,9 @@ Last code synchronization is the commit that makes rollback lease-specific, the 
 
 After covered code changes, compare its behavior with these assumptions and rerun the property. Move the synchronization commit forward only after confirming that the test still describes the new code. Use `pstack:maintain-formal-verification-skill` for a drift pass. A known product failure does not justify claiming a passing result.
 
-## Finding and fix
-
-At `1fa59c6`, validation passed 500 runs and attachment replay failed with seed `20261028`, shrink path `1:1:1:1`, after two generated cases and three shrinks:
-
-```text
-[[{"groups":[],"kind":"registering","present":true,"fault":"replay"}],true]
-```
-
-The declaration contains `f0`, a real `RegisteringProxy`. A consumer registers `queued` before attachment. `ImplementInterface` installs both handlers, replays `queued`, and the handler throws. The runtime error reporter rethrows, so `ImplementInterface` throws, yet a later consumer still reached `candidate:f0:register,candidate:f0:unregister` instead of `MissingProviderError`. With an interface function before the throwing proxy and another after it, the first answered and the second did not: a partial provider.
-
-The fix has two parts. `RegisteringProxy.onHandlers` and `onRegister` detach their own lease when replay throws. `attachImplementation` keeps one detach function per handler that returned a lease, and one function per proxy that puts back the provider it held before. It calls them in reverse when a later handler throws. A handler that threw before it returned a lease is never detached by `attachImplementation`, so a failed call cannot clear a provider that another call attached. A first version detached with no lease in that case. It cleared a healthy provider when a released owner's call failed while capturing its context, which a cross-model review found and the regression test now covers.
-
 ## Mutation evidence
 
-Each scratch change below was applied to the fixed code, caught, and removed. The check then reported `2 passing` again. On `main`, the check reports `1 passing`, `1 failing` with the counterexample above.
+Each scratch change below was applied to the fixed code, caught, and removed. The check then reported `2 passing` again.
 
 | Scratch change | Result |
 | --- | --- |

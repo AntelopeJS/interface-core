@@ -20,8 +20,6 @@ class Inheriting {
   declare public first?: number;
   public received?: Inheriting;
 
-  public constructor(readonly target: DecoratorTarget) {}
-
   public inherit(parent: Inheriting) {
     this.received = parent;
   }

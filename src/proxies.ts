@@ -20,8 +20,6 @@ import {
   enterModuleContext,
   getModuleContext,
   internal,
-  type InterfaceRuntime,
-  invalidateModuleContext,
   isModuleContextActive,
   type ProxyBrand,
   runAsCapturedCaller,
@@ -68,11 +66,6 @@ interface RegisterHandlers<T extends RegisterFunction> {
   unregister?: Attachment<(id: RID<T>) => void>;
 }
 
-interface AttachmentOptions {
-  owner: string;
-  manualDetach: boolean;
-}
-
 interface RegisteredEntry<T extends RegisterFunction> {
   args: RArgs<T>;
   context?: ActiveModuleExecutionContext;
@@ -83,12 +76,8 @@ interface EventEntry<T extends Func> {
   context?: ActiveModuleExecutionContext;
 }
 
-type RuntimeErrorReporter = NonNullable<
-  InterfaceRuntime["runtimeErrorReporter"]
->;
-
 function reportRuntimeError(
-  error: Parameters<RuntimeErrorReporter>[0],
+  error: Parameters<typeof handleRuntimeError>[0],
   operation: string,
   proxyIdentity: string,
   module?: string,
@@ -110,11 +99,6 @@ function matchesLease(
     attachment?.generation === lease.generation &&
     attachment.owner === lease.owner
   );
-}
-
-/** @internal */
-export function InvalidateResponsibleModule(module: string): void {
-  invalidateModuleContext(module);
 }
 
 /** Runs work with explicit module ownership across asynchronous boundaries. */
@@ -274,24 +258,28 @@ export class RegisteringProxy<
    * existing unregister callback remains.
    */
   public onRegister(callback: T, manualDetach?: boolean): AttachmentLease {
-    return this.attachRegister(callback, {
-      owner: getAttachmentOwner(),
-      manualDetach: Boolean(manualDetach),
-    });
+    const lease = createLease(getAttachmentOwner());
+    const cleanup = this.createCleanup(lease, manualDetach);
+    const register = this.createAttachment(callback, lease, cleanup);
+    this.attachAndReplay({ ...this.handlers, register }, lease);
+    return lease;
   }
 
   /** Attaches an unregister callback, sharing the register callback's owner when it is the caller's. */
   public onUnregister(callback: (id: RID<T>) => void): AttachmentLease {
-    const context = getModuleContext();
-    const contextOwner = context?.owner ?? context?.module;
+    const contextOwner = captureModuleContext()?.owner;
     const attachments = [this.handlers.unregister, this.handlers.register];
     const sibling = contextOwner
       ? attachments.find((attachment) => attachment?.owner === contextOwner)
       : attachments.find((attachment) => Boolean(attachment));
-    const options: AttachmentOptions = sibling
-      ? { owner: sibling.owner, manualDetach: !sibling.cleanup }
-      : { owner: getAttachmentOwner(), manualDetach: false };
-    return this.attachUnregister(callback, options);
+    const lease = createLease(sibling?.owner ?? getAttachmentOwner());
+    const cleanup = this.createCleanup(
+      lease,
+      sibling ? !sibling.cleanup : false,
+    );
+    const unregister = this.createAttachment(callback, lease, cleanup);
+    this.replaceHandlers({ ...this.handlers, unregister });
+    return lease;
   }
 
   /**
@@ -415,28 +403,6 @@ export class RegisteringProxy<
         }
       }
     }
-  }
-
-  private attachRegister(
-    callback: T,
-    options: AttachmentOptions,
-  ): AttachmentLease {
-    const lease = createLease(options.owner);
-    const cleanup = this.createCleanup(lease, options.manualDetach);
-    const register = this.createAttachment(callback, lease, cleanup);
-    this.attachAndReplay({ ...this.handlers, register }, lease);
-    return lease;
-  }
-
-  private attachUnregister(
-    callback: (id: RID<T>) => void,
-    options: AttachmentOptions,
-  ): AttachmentLease {
-    const lease = createLease(options.owner);
-    const cleanup = this.createCleanup(lease, options.manualDetach);
-    const unregister = this.createAttachment(callback, lease, cleanup);
-    this.replaceHandlers({ ...this.handlers, unregister });
-    return lease;
   }
 
   private createCleanup(
