@@ -65,6 +65,64 @@ describe("RegisteringProxy unregister callback that registers the ID again", () 
   }
 });
 
+describe("RegisteringProxy register callback that throws", () => {
+  type Register = (id: string, value: string) => void;
+
+  function replayedTo(proxy: RegisteringProxy<Register>) {
+    const entries: string[][] = [];
+    proxy.onHandlers(
+      (id, value) => entries.push([id, value]),
+      () => {},
+      true,
+    );
+    return entries;
+  }
+
+  it("does not replay the refused entry to the next provider", () => {
+    const proxy = new RegisteringProxy<Register>();
+    proxy.onRegister((id) => {
+      if (id === "refused") {
+        throw new Error("refused");
+      }
+    }, true);
+    proxy.register("accepted", "first");
+
+    expect(() => proxy.register("refused", "second")).to.throw("refused");
+
+    expect(replayedTo(proxy)).to.deep.equal([["accepted", "first"]]);
+  });
+
+  it("keeps the accepted entry when registering its ID again is refused", () => {
+    const proxy = new RegisteringProxy<Register>();
+    const accepted = new Set<string>();
+    proxy.onRegister((id) => {
+      if (accepted.has(id)) {
+        throw new Error("duplicate");
+      }
+      accepted.add(id);
+    }, true);
+    proxy.register("page", "first");
+
+    expect(() => proxy.register("page", "second")).to.throw("duplicate");
+
+    expect(replayedTo(proxy)).to.deep.equal([["page", "first"]]);
+  });
+
+  it("keeps the entry the callback registered under the same ID before it threw", () => {
+    const proxy = new RegisteringProxy<Register>();
+    proxy.onRegister((id, value) => {
+      if (value !== "fallback") {
+        proxy.register(id, "fallback");
+        throw new Error("replaced");
+      }
+    }, true);
+
+    expect(() => proxy.register("page", "custom")).to.throw("replaced");
+
+    expect(replayedTo(proxy)).to.deep.equal([["page", "fallback"]]);
+  });
+});
+
 describe("RegisteringProxy onRegister replay", () => {
   let savedReporter: typeof internal.runtimeErrorReporter;
 

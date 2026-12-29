@@ -1,6 +1,10 @@
 import {
   type Attachment,
   type AttachmentLease,
+  captureProviderContext,
+  createLease,
+  getAttachmentOwner,
+  runAttachment,
   unlessReleased,
   untrackCleanup,
 } from "./attachments";
@@ -38,9 +42,6 @@ type RegisterSignature<Id, Args extends unknown[]> = (
 type RegisterFunction = RegisterSignature<any, any[]>;
 type RID<T> = T extends (id: infer P, ...args: any[]) => void ? P : never;
 type RArgs<T> = T extends (id: any, ...args: infer P) => void ? P : never;
-
-const DEFAULT_OWNER = "@antelopejs/interface-core/default-provider";
-const INTERFACE_CONTEXT_KIND = "interface";
 
 export type { AttachmentLease } from "./attachments";
 
@@ -80,29 +81,6 @@ interface RegisteredEntry<T extends RegisterFunction> {
 interface EventEntry<T extends Func> {
   func: T;
   context?: ActiveModuleExecutionContext;
-}
-
-function getAttachmentOwner(): string {
-  const context = getModuleContext();
-  return context?.owner ?? context?.module ?? DEFAULT_OWNER;
-}
-
-function createLease(owner: string): AttachmentLease {
-  return { owner, generation: internal.nextLeaseGeneration++ };
-}
-
-function captureProviderContext(): ActiveModuleExecutionContext | undefined {
-  const context = captureModuleContext();
-  return context?.kind === INTERFACE_CONTEXT_KIND ? undefined : context;
-}
-
-function runAttachment<T extends Func, R>(
-  attachment: Attachment<T>,
-  invoke: (callback: T) => R,
-): R {
-  return enterModuleContext(attachment.context, () =>
-    invoke(attachment.callback),
-  );
 }
 
 type RuntimeErrorReporter = NonNullable<
@@ -353,31 +331,54 @@ export class RegisteringProxy<
     });
   }
 
-  /** Registers an entry with the provider and keeps it for replay on (re)attach. */
+  /**
+   * Registers an entry with the provider and keeps it for replay on (re)attach.
+   * When the register callback throws, the error propagates and the entry the ID
+   * had before the call, if any, stays in place of the new one.
+   */
   public register(id: RID<T>, ...args: RArgs<T>) {
     const attachment = this.handlers.register;
     if (!attachment && internal.testStubMode) {
       throw new MissingProviderError();
     }
-    this.registered.set(id, { args, context: captureModuleContext() });
+    const previous = this.registered.get(id);
+    const entry = { args, context: captureModuleContext() };
+    this.registered.set(id, entry);
     internal.registeringProxies.add(this);
-    if (attachment) {
+    if (!attachment) {
+      return;
+    }
+    try {
       runAttachment(attachment, (callback) => callback(id, ...args));
+    } catch (error) {
+      if (this.registered.get(id) === entry) {
+        if (previous) {
+          this.registered.set(id, previous);
+        } else {
+          this.removeEntry(id);
+        }
+      }
+      throw error;
     }
   }
 
   /** Unregisters an entry from the provider. */
   public unregister(id: RID<T>) {
-    if (!this.registered.delete(id)) {
+    if (!this.removeEntry(id)) {
       return;
-    }
-    if (this.registered.size === 0) {
-      internal.registeringProxies.delete(this);
     }
     const attachment = this.handlers.unregister;
     if (attachment) {
       runAttachment(attachment, (callback) => callback(id));
     }
+  }
+
+  private removeEntry(id: RID<T>): boolean {
+    const removed = this.registered.delete(id);
+    if (this.registered.size === 0) {
+      internal.registeringProxies.delete(this);
+    }
+    return removed;
   }
 
   /** Unregisters every entry owned by a destroyed module. */
