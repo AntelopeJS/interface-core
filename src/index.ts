@@ -1,3 +1,4 @@
+import { types } from "node:util";
 import "reflect-metadata";
 
 import type { ConfigVarProvider } from "./config";
@@ -213,6 +214,20 @@ function implementedAt(implementation: UnparsedRecord, key: string): Unparsed {
   return answeredByRoot ? undefined : implementation[key];
 }
 
+/**
+ * The namespace a native `import()` builds for a CommonJS module carries the
+ * whole exports object as `default` and `module.exports`, so that object is the
+ * declaration. An ES module's own `default` export has no such pair.
+ */
+function declaredBy(declaration: UnparsedRecord): UnparsedRecord {
+  const exported = declaration["module.exports"];
+  return types.isModuleNamespaceObject(declaration) &&
+    isRecord(exported) &&
+    declaration.default === exported
+    ? exported
+    : declaration;
+}
+
 function createAttachmentPlan(
   declaration: UnparsedRecord,
   implementation: UnparsedRecord,
@@ -221,7 +236,7 @@ function createAttachmentPlan(
 ): AttachmentPlan[] {
   ancestors.add(declaration);
   const plans: AttachmentPlan[] = [];
-  for (const [key, declared] of Object.entries(declaration)) {
+  for (const [key, declared] of Object.entries(declaredBy(declaration))) {
     const implemented = implementedAt(implementation, key);
     const proxy = carriesProxy(declared) ? declared.proxy : declared;
     const proxyPlan = planProxyAttachment(
