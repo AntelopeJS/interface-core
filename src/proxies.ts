@@ -1,6 +1,10 @@
 import {
   type Attachment,
   type AttachmentLease,
+  captureProviderContext,
+  createLease,
+  getAttachmentOwner,
+  runAttachment,
   unlessReleased,
   untrackCleanup,
 } from "./attachments";
@@ -38,9 +42,6 @@ type RegisterSignature<Id, Args extends unknown[]> = (
 type RegisterFunction = RegisterSignature<any, any[]>;
 type RID<T> = T extends (id: infer P, ...args: any[]) => void ? P : never;
 type RArgs<T> = T extends (id: any, ...args: infer P) => void ? P : never;
-
-const DEFAULT_OWNER = "@antelopejs/interface-core/default-provider";
-const INTERFACE_CONTEXT_KIND = "interface";
 
 export type { AttachmentLease } from "./attachments";
 
@@ -80,29 +81,6 @@ interface RegisteredEntry<T extends RegisterFunction> {
 interface EventEntry<T extends Func> {
   func: T;
   context?: ActiveModuleExecutionContext;
-}
-
-function getAttachmentOwner(): string {
-  const context = getModuleContext();
-  return context?.owner ?? context?.module ?? DEFAULT_OWNER;
-}
-
-function createLease(owner: string): AttachmentLease {
-  return { owner, generation: internal.nextLeaseGeneration++ };
-}
-
-function captureProviderContext(): ActiveModuleExecutionContext | undefined {
-  const context = captureModuleContext();
-  return context?.kind === INTERFACE_CONTEXT_KIND ? undefined : context;
-}
-
-function runAttachment<T extends Func, R>(
-  attachment: Attachment<T>,
-  invoke: (callback: T) => R,
-): R {
-  return enterModuleContext(attachment.context, () =>
-    invoke(attachment.callback),
-  );
 }
 
 type RuntimeErrorReporter = NonNullable<
