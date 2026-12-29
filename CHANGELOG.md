@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.5.8
+
+[compare changes](https://github.com/AntelopeJS/interface-core/compare/v0.5.7...v0.5.8)
+
+### 🚀 Enhancements
+
+- **proxies:** Emit an event to some handlers only ([#166](https://github.com/AntelopeJS/interface-core/pull/166))
+
+### 🩹 Fixes
+
+- **proxies:** Do not replay a registration its provider refused ([#163](https://github.com/AntelopeJS/interface-core/pull/163))
+- **proxies:** Attach to a CommonJS interface imported from an ES module ([#165](https://github.com/AntelopeJS/interface-core/pull/165))
+
+### 💅 Refactors
+
+- Remove redundant helpers, duplicate tests, and unused config ([#164](https://github.com/AntelopeJS/interface-core/pull/164))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/core to v1.27.2 ([#162](https://github.com/AntelopeJS/interface-core/pull/162))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.5.7
 
 [compare changes](https://github.com/AntelopeJS/interface-core/compare/v0.5.6...v0.5.7)
