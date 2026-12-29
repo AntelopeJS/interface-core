@@ -171,7 +171,8 @@ ch.Debug("query", { ms: 12 });
   registrant's; a function passed as an argument runs in whichever context invokes it.
 - An error thrown by an event handler, a replayed registration, or a module's cleanup reaches no
   caller: it is logged at level `ERROR` on the `interface-core` channel, and the rest still runs.
-- `RegisteringProxy` replays existing registrations to a newly attached provider (hot reload safe);
+- `RegisteringProxy` replays existing registrations to a newly attached provider (hot reload safe).
+  A `register` whose provider callback throws passes the error to the caller and is not replayed.
   `EventProxy.register` deduplicates by function identity and module, and an emission calls a
   function once however many modules registered it; both auto-clean handlers of destroyed modules
   via `Events.ModuleDestroyed`, so a module never receives its own `ModuleDestroyed`: clean up in

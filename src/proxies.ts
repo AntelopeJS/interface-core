@@ -331,31 +331,54 @@ export class RegisteringProxy<
     });
   }
 
-  /** Registers an entry with the provider and keeps it for replay on (re)attach. */
+  /**
+   * Registers an entry with the provider and keeps it for replay on (re)attach.
+   * When the register callback throws, the error propagates and the entry the ID
+   * had before the call, if any, stays in place of the new one.
+   */
   public register(id: RID<T>, ...args: RArgs<T>) {
     const attachment = this.handlers.register;
     if (!attachment && internal.testStubMode) {
       throw new MissingProviderError();
     }
-    this.registered.set(id, { args, context: captureModuleContext() });
+    const previous = this.registered.get(id);
+    const entry = { args, context: captureModuleContext() };
+    this.registered.set(id, entry);
     internal.registeringProxies.add(this);
-    if (attachment) {
+    if (!attachment) {
+      return;
+    }
+    try {
       runAttachment(attachment, (callback) => callback(id, ...args));
+    } catch (error) {
+      if (this.registered.get(id) === entry) {
+        if (previous) {
+          this.registered.set(id, previous);
+        } else {
+          this.removeEntry(id);
+        }
+      }
+      throw error;
     }
   }
 
   /** Unregisters an entry from the provider. */
   public unregister(id: RID<T>) {
-    if (!this.registered.delete(id)) {
+    if (!this.removeEntry(id)) {
       return;
-    }
-    if (this.registered.size === 0) {
-      internal.registeringProxies.delete(this);
     }
     const attachment = this.handlers.unregister;
     if (attachment) {
       runAttachment(attachment, (callback) => callback(id));
     }
+  }
+
+  private removeEntry(id: RID<T>): boolean {
+    const removed = this.registered.delete(id);
+    if (this.registered.size === 0) {
+      internal.registeringProxies.delete(this);
+    }
+    return removed;
   }
 
   /** Unregisters every entry owned by a destroyed module. */
