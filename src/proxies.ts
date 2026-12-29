@@ -21,6 +21,7 @@ import {
   getModuleContext,
   internal,
   isModuleContextActive,
+  type ModuleExecutionContext,
   type ProxyBrand,
   runAsCapturedCaller,
   type RuntimeErrorDetails,
@@ -505,13 +506,33 @@ export class EventProxy<T extends EventFunction = EventFunction> {
    * A handler whose module is destroyed during the emission is not called.
    */
   public emit(...args: Parameters<T>) {
+    this.emitTo(() => true, ...args);
+  }
+
+  /**
+   * Emits as {@link emit} does, but only to the handlers `accepts` returns true for.
+   *
+   * `accepts` receives the context a handler was registered in, or `undefined`
+   * for a handler registered outside any module, and runs in the caller's
+   * context. When it throws, the error is reported like a handler error, that
+   * handler is skipped and later handlers are still offered the event.
+   * A handler that several modules registered is called once, in the context
+   * of the first registration `accepts` takes.
+   */
+  public emitTo(
+    accepts: (context: ModuleExecutionContext | undefined) => boolean,
+    ...args: Parameters<T>
+  ) {
     const called = new Set<T>();
     for (const { func, context } of this.registered) {
       if (called.has(func) || (context && !isModuleContextActive(context))) {
         continue;
       }
-      called.add(func);
       try {
+        if (!accepts(context)) {
+          continue;
+        }
+        called.add(func);
         enterModuleContext(context, () => func(...args));
       } catch (error) {
         reportRuntimeError(
